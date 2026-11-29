@@ -105,7 +105,12 @@ if [[ "$AUTH" == 1 ]]; then
 	if grep -qs "dsh-auth-gate@0.23.1:" "$profile_dir/pnpm-workspace.yaml"; then
 		echo "= keep login page patch"
 	elif grep -qs "^patchedDependencies:" "$profile_dir/pnpm-workspace.yaml"; then
-		echo "! add 'dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch' under patchedDependencies in $profile_dir/pnpm-workspace.yaml" >&2
+		echo "+ add the login page patch under patchedDependencies in $profile_dir/pnpm-workspace.yaml"
+		if [[ $DRY_RUN -eq 0 ]]; then
+			awk '{ print } /^patchedDependencies:/ { print "  dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch" }' \
+				"$profile_dir/pnpm-workspace.yaml" > "$profile_dir/pnpm-workspace.yaml.new"
+			mv "$profile_dir/pnpm-workspace.yaml.new" "$profile_dir/pnpm-workspace.yaml"
+		fi
 	else
 		append "$profile_dir/pnpm-workspace.yaml" "patchedDependencies:" "  dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch"
 	fi
