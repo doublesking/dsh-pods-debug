@@ -108,6 +108,10 @@ if [[ "$AUTH" == 1 ]]; then
 		[[ $DRY_RUN -eq 1 ]] || trap 'systemctl --user start "$service"' EXIT
 	fi
 	run mkdir -p "$profile_dir/patches"
+	if [[ -f "$profile_dir/patches/dsh-auth-gate@0.23.1.patch" ]] && ! cmp -s "$REPO_DIR/deploy/dsh-auth-gate/patches/dsh-auth-gate@0.23.1.patch" "$profile_dir/patches/dsh-auth-gate@0.23.1.patch"; then
+		# pnpm does not re-patch an installed package when only the patch changed
+		run rm -rf "$profile_dir/node_modules/dsh-auth-gate"
+	fi
 	run cp "$REPO_DIR/deploy/dsh-auth-gate/patches/dsh-auth-gate@0.23.1.patch" "$profile_dir/patches/"
 	if grep -qs "dsh-auth-gate@0.23.1:" "$profile_dir/pnpm-workspace.yaml"; then
 		echo "= keep login page patch"
