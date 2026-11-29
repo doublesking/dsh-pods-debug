@@ -5490,7 +5490,8 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 		}
 
 		/** 把引导话术接在这张卡片输入框已有草稿后面（textarea 或 contenteditable 都认），由你决定发不发。 */
-		function fillComposer(card, text) {
+		const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+		async function fillComposer(card, text) {
 			const input = card?.querySelector("[data-composer-input]");
 			if (input == null) return false;
 			input.focus();
@@ -5508,6 +5509,8 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				const selection = window.getSelection();
 				selection?.selectAllChildren(input);
 				if (hasDraft) selection?.collapseToEnd();
+				// 等 Lexical 从 selectionchange 同步到光标在末尾，粘贴才不会盖掉之前选中的草稿
+				await nextFrame();
 				const insert = hasDraft ? ` ${text}` : text;
 				// 走粘贴：逐字输入会触发 Lexical 的 Markdown 快捷键，`email_*`、`mcp__aihot__` 这类下划线会把整段吃掉
 				const data = new DataTransfer();
@@ -5557,7 +5560,9 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					h("ol", { className: "cc-guide-steps" }, guide.steps.map((step, index) => h("li", { key: index }, step))),
 					h("div", { className: "cc-guide-actions" },
 						h("button", { type: "button", className: "cc-guide-go", onClick: () => {
-							if (fillComposer(rect.card, guide.prompt)) finish();
+							fillComposer(rect.card, guide.prompt).then((filled) => {
+								if (filled) finish();
+							});
 						} }, "带我设置"),
 						h("button", { type: "button", className: "cc-guide-done", onClick: finish }, "已完成"),
 						h("button", { type: "button", className: "cc-guide-later", onClick: () => {
