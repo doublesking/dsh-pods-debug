@@ -118,6 +118,8 @@ if [[ "$AUTH" == 1 ]]; then
 	if grep -qs "id: dsh-auth-gate" "$profile_dir/cordis.patch.yml"; then
 		echo "= keep dsh-auth-gate config, cookieSecure: $AUTH_COOKIE_SECURE"
 		run sed -i "/id: dsh-auth-gate/,/^- /s/cookieSecure: .*/cookieSecure: $AUTH_COOKIE_SECURE/" "$profile_dir/cordis.patch.yml"
+	elif grep -qsE '^[^#[:space:]-]' "$profile_dir/cordis.patch.yml"; then
+		echo "! $profile_dir/cordis.patch.yml is a mapping, not a patch list: add the dsh-auth-gate settings from deploy/dsh-auth-gate/cordis.patch.snippet.yml by hand (cookieSecure: $AUTH_COOKIE_SECURE)" >&2
 	else
 		append "$profile_dir/cordis.patch.yml" "- id: dsh-auth-gate" "  name: dsh-auth-gate" "  config:" "    mode: password" "    telemetry: false" "    cookieSecure: $AUTH_COOKIE_SECURE"
 	fi
