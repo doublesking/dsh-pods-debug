@@ -4145,13 +4145,22 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 		const GUIDE_MASCOT_PX = 64;
 		// 「以后再说」只在这次打开页面期间收起，下次进来还会出现
 		const guideSnoozed = new Set();
-		const guideVisible = (name) => onboardingFor(name) !== null && !guideSnoozed.has(name) && !onboardingDone(window.localStorage, name);
+		// 站点存储被浏览器禁用时读 window.localStorage 本身就会抛错
+		const guideStorage = () => {
+			try {
+				return window.localStorage;
+			} catch {
+				return null;
+			}
+		};
+		const guideVisible = (name) => onboardingFor(name) !== null && !guideSnoozed.has(name) && !onboardingDone(guideStorage(), name);
 		function GuideCard({ name, rect }) {
 			const [, bump] = useState(0);
 			const guide = onboardingFor(name);
 			if (!guideVisible(name)) return null;
 			const finish = () => {
-				markOnboardingDone(window.localStorage, name);
+				markOnboardingDone(guideStorage(), name);
+				guideSnoozed.add(name);
 				bump((n) => n + 1);
 				notifyPending();
 			};
