@@ -161,7 +161,7 @@ export function fileMenuItems(kind, state) {
 }
 
 export const PROFILE_NAME_MAX = 24;
-export const DEFAULT_OWNER = { name: "DSH User", initials: "DU" };
+export const DEFAULT_OWNER = { name: "Pod User", initials: "PU" };
 
 /** 设置里填的显示名：去掉首尾空白和换行，最多 PROFILE_NAME_MAX 个字。 */
 export function normalizeDisplayName(value) {

@@ -938,7 +938,7 @@ function fileMenuItems(kind, state) {
 }
 
 const PROFILE_NAME_MAX = 24;
-const DEFAULT_OWNER = { name: "DSH User", initials: "DU" };
+const DEFAULT_OWNER = { name: "Pod User", initials: "PU" };
 
 /** 设置里填的显示名：去掉首尾空白和换行，最多 PROFILE_NAME_MAX 个字。 */
 function normalizeDisplayName(value) {
@@ -2097,6 +2097,8 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) { care
 .cc-header-more:focus-visible, .cc-pod-wrap:focus-visible { outline: 2px solid #4d6bfe; outline-offset: 2px; }
 
 /* 精简第三档：侧栏收起后完全隐藏（宽度归零且透明，不留白条、不遮挡左侧气泡），Pod 以悬浮圆钮停在左上，头部隐藏重复头像 */
+/* 原生会话列表底部的渐隐条是不透明侧栏色，压在磨砂侧栏上成了一道白雾，用户栏看着像另一块 */
+[data-slot="sidebar"] [class*="_scrollFade"] { display: none !important; }
 [data-slot="sidebar"] > [class*="_collapsed"] { background: transparent !important; border: 0 !important; box-shadow: none !important; pointer-events: none; }
 [data-sidebar-collapsed="true"][data-rightbar-collapsed="true"] { grid-template-columns: 0 minmax(0, 1fr) 0 !important; }
 [data-sidebar-collapsed="true"] > :has(> [data-slot="sidebar"]),
@@ -2130,7 +2132,7 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) { care
 	[data-chat-flow-kind="turn-tail"], [data-chat-flow-kind="turn-tail"] > * { margin-left: 0 !important; padding-left: 6px !important; }
 	[data-chat-flow-kind="user"] [class*="_userStack"] { max-width: 88% !important; padding-right: 6px !important; }
 	${RESPONSE_MD} { padding: 4px 6px 8px 6px !important; }
-	${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { max-width: 96%; backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); }
+	${RESPONSE_MD} > :not(hr) { max-width: 96%; backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); }
 	${USER_BUBBLE} { backdrop-filter: blur(12px) saturate(145%); -webkit-backdrop-filter: blur(12px) saturate(145%); }
 	/* 手机竖屏重新锚定 Glow 光斑尺寸，让三色微光在窄屏内清晰可见 */
 	[data-slot="root"] > [class*="_frame"] {
@@ -2380,11 +2382,11 @@ ${USER_BUBBLE} {
 	border-color: rgba(129, 148, 255, .32) !important;
 	box-shadow: 0 12px 30px -14px rgba(47, 107, 255, .48), 0 0 18px -8px rgba(20, 163, 168, .28), 0 1px 0 rgba(244, 242, 248, .14) inset !important;
 }
-/* 最终回复按段拆成多个气泡：每段（段落、列表、代码、引用、表格）各占一个，像连发的几条消息；放开各层裁切，防止左侧阴影与操作按钮被切 */
+/* 最终回复按段拆成多个气泡：每段（段落、标题、列表、代码、引用、表格）各占一个，像连发的几条消息；放开各层裁切，防止左侧阴影与操作按钮被切 */
 [data-chat-flow], [data-chat-flow] [data-chat-flow-kind], [data-chat-flow] [data-chat-flow-kind] *, [data-actions-reveal], ${RESPONSE_MD} { overflow: visible !important; contain: none !important; }
 [data-chat-flow-kind="user"] [class*="_userStack"] { padding-right: 4px; }
 ${RESPONSE_MD} { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 4px 10px 8px; box-sizing: border-box; overflow: visible !important; }
-${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) {
+${RESPONSE_MD} > :not(hr) {
 	width: fit-content; max-width: min(100%, 760px); min-width: 0; box-sizing: border-box; margin: 0 !important;
 	background: linear-gradient(135deg, rgba(20, 163, 168, .12), rgba(224, 122, 46, .09)), rgba(255, 255, 255, .70);
 	backdrop-filter: blur(18px) saturate(150%);
@@ -2394,20 +2396,20 @@ ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) {
 	border-radius: 20px 20px 20px 6px; padding: 10px 16px; overflow-x: auto !important;
 	transition: border-color .22s ease, box-shadow .22s ease;
 }
-[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) {
+[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr) {
 	background: linear-gradient(135deg, rgba(20, 163, 168, .22), rgba(224, 122, 46, .16)), rgba(20, 19, 25, .70);
 	border-color: rgba(20, 163, 168, .34);
 	box-shadow: 0 12px 30px -14px rgba(20, 163, 168, .38), 0 0 22px -8px rgba(224, 122, 46, .26), 0 1px 0 rgba(244, 242, 248, .14) inset;
 }
-${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6):hover {
+${RESPONSE_MD} > :not(hr):hover {
 	border-color: rgba(20, 163, 168, .34);
 }
-[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6):hover {
+[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr):hover {
 	border-color: rgba(20, 163, 168, .48);
 	box-shadow: 0 14px 34px -14px rgba(20, 163, 168, .46), 0 0 26px -8px rgba(224, 122, 46, .32), 0 1px 0 rgba(244, 242, 248, .18) inset;
 }
 ${RESPONSE_MD} > :is(ul, ol) { padding-left: 38px !important; }
-${RESPONSE_MD} > :is(h1, h2, h3, h4, h5, h6) { margin: 8px 4px 0 !important; }
+${RESPONSE_MD} > :is(h1, h2, h3, h4, h5, h6) { font-size: 1em !important; line-height: inherit !important; }
 ${RESPONSE_MD} > hr { display: none; }
 ${REVEAL_HIDE_RULES}
 /* 新气泡从 0 高度长出来（连同内边距、间隙），已有的消息被平滑顶上去，而不是瞬间跳一下。interpolate-size 让 height 能从 0 过渡到 auto（Chrome / Edge 129+；不认的浏览器只是少了高度过渡） */
@@ -2854,7 +2856,7 @@ button[class*="_brand"][class*="_wide"]:has(.cc-brand-hit), [class*="_wide"] [cl
 	/* 对话区：原生一行最多 1100px、气泡最多 760px，2K 屏上两边空出一大片。加宽到 1440px，气泡和字号也跟着放大 */
 	[data-chat-flow] { max-width: min(100% - 96px, 1440px) !important; }
 	[data-composer-card] { max-width: calc(32px + min(100% - 96px, 1440px)) !important; }
-	${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { max-width: min(100%, 1000px); }
+	${RESPONSE_MD} > :not(hr) { max-width: min(100%, 1000px); }
 	${RESPONSE_MD} { font-size: 17px; }
 	${USER_BUBBLE} { font-size: 17px !important; }
 	[data-composer-card] [data-composer-input], [data-composer-card] [data-composer-placeholder]::before { font-size: 17px !important; }
@@ -2876,7 +2878,7 @@ button[class*="_brand"][class*="_wide"]:has(.cc-brand-hit), [class*="_wide"] [cl
 /* 气泡：正文 16px、行高 1.6，内边距加大 */
 ${USER_BUBBLE} { font-size: 16px !important; line-height: 1.6 !important; padding: 12px 18px !important; }
 ${RESPONSE_MD} { font-size: 16px; line-height: 1.6; gap: 8px; }
-${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { padding: 12px 18px; }
+${RESPONSE_MD} > :not(hr) { padding: 12px 18px; }
 /* 输入框：两颗按钮 40px，文字 16px；发送键用主题蓝实心圆，图标沿用 dsh 原生的（深色主题用深色图标） */
 [data-composer-card] { padding: 8px !important; }
 [data-composer-card] [class*="_add"], [data-composer-card] [class*="_primary"] { width: 40px !important; height: 40px !important; min-width: 40px !important; backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); transition: transform .15s, background .2s, border-color .2s, box-shadow .2s; }
@@ -3072,8 +3074,8 @@ html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) [data-composer-overl
 }
 html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) [data-composer-overlay] [class*="_menu"] :is([role="listbox"], [role="menu"], [class*="_viewport"]) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
 html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${USER_BUBBLE} { background: #f3f4f6 !important; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid transparent !important; box-shadow: none !important; }
-html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid #0000001a; box-shadow: none; }
-html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6):hover { border-color: #00000029; box-shadow: none; }
+html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${RESPONSE_MD} > :not(hr) { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid #0000001a; box-shadow: none; }
+html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${RESPONSE_MD} > :not(hr):hover { border-color: #00000029; box-shadow: none; }
 html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) [data-composer-card] [data-slot="conversation.input.attachments"] [class*="_card"],
 html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) [data-message-attachments] [class*="_fileCard"] {
 	background: #f5f6f7 !important; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid #0000001a !important; box-shadow: none !important;
@@ -3098,7 +3100,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] [data-composer-card], html
 html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-menu, html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-reader,
 html[data-cc-skin="classic"] body[data-ds-dark-theme] [data-composer-overlay] :is([role="listbox"], [role="menu"], [class*="_menu"], [class*="_panel"], [class*="_dialog"]) { background: var(--dsw-static-neutral-bluish-850, rgb(44, 44, 46)) !important; backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgba(255, 255, 255, .12) !important; box-shadow: 0 16px 40px -18px rgba(0, 0, 0, .6) !important; }
 html[data-cc-skin="classic"] body[data-ds-dark-theme] ${USER_BUBBLE} { background: var(--dsw-static-neutral-bluish-850, rgb(44, 44, 46)) !important; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid transparent !important; box-shadow: none !important; }
-html[data-cc-skin="classic"] body[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid rgba(255, 255, 255, .1); box-shadow: none; }
+html[data-cc-skin="classic"] body[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr) { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid rgba(255, 255, 255, .1); box-shadow: none; }
 html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-av { background: var(--dsw-static-neutral-bluish-800, rgb(53, 54, 56)); border-color: rgba(255, 255, 255, .12); box-shadow: none; color: var(--dsw-static-neutral-bluish-50, rgb(249, 250, 251)); }
 html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn[aria-expanded="true"], html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-icon-btn:hover { background: rgba(255, 255, 255, .08); border-color: transparent; box-shadow: none; }
 `;
