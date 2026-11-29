@@ -1654,6 +1654,15 @@ function ensurableDirs(resolved) {
 		let pendingBind = null;
 		const pendingListeners = new Set();
 		const notifyPending = () => pendingListeners.forEach((listener) => listener());
+		/** 等认领的目标变了就重画（pendingBind 不是 React 状态）。 */
+		function usePendingTick() {
+			const [, tick] = useState(0);
+			useEffect(() => {
+				const listener = () => tick((n) => n + 1);
+				pendingListeners.add(listener);
+				return () => void pendingListeners.delete(listener);
+			}, []);
+		}
 
 		const titleOf = (summary) => String(summary?.displayTitle ?? summary?.title ?? "").trim();
 		// dsh 偶尔下发不带标题的摘要，显示名会退回成目录名（如 "ops"、"work"）；这时按目录认回模块名 / 主会话名
@@ -3834,7 +3843,15 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 
 		function HeroMark({ useSessions }) {
 			const state = useRouterState(useSessions);
-			return h(Mascot, { state, height: HERO_HEIGHT, className: "cc-hero-mark" });
+			usePendingTick();
+			const anchorRef = useRef(null);
+			const rect = useCardRect(anchorRef, false);
+			// 新开的模块会话停在空白首页，没有输入框停靠位：引导卡由这里挂到首页输入框上方，吉祥物换到卡片里
+			const guideName = pendingBind?.kind === "module" && guideVisible(pendingBind.name) ? pendingBind.name : null;
+			if (guideName === null) return h(Mascot, { state, height: HERO_HEIGHT, className: "cc-hero-mark" });
+			return h(Fragment, null,
+				h("span", { ref: anchorRef, className: "cc-dock-anchor", "aria-hidden": true }),
+				rect === null ? null : ReactDOM.createPortal(h(GuideCard, { key: guideName, name: guideName, rect }), document.body));
 		}
 
 		// ---- 侧栏「Pod + 模块」与会话头部 ----
@@ -5490,13 +5507,15 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 		const GUIDE_MASCOT_PX = 64;
 		// 「以后再说」只在这次打开页面期间收起，下次进来还会出现
 		const guideSnoozed = new Set();
+		const guideVisible = (name) => onboardingFor(name) !== null && !guideSnoozed.has(name) && !onboardingDone(window.localStorage, name);
 		function GuideCard({ name, rect }) {
 			const [, bump] = useState(0);
 			const guide = onboardingFor(name);
-			if (guide === null || guideSnoozed.has(name) || onboardingDone(window.localStorage, name)) return null;
+			if (!guideVisible(name)) return null;
 			const finish = () => {
 				markOnboardingDone(window.localStorage, name);
 				bump((n) => n + 1);
+				notifyPending();
 			};
 			const width = Math.min(rect.width, 560);
 			return h("section", { className: "cc-guide", role: "dialog", "aria-label": `${name} 新手引导`, style: { left: rect.left, bottom: window.innerHeight - rect.top + 10, width } },
@@ -5513,18 +5532,14 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 						h("button", { type: "button", className: "cc-guide-later", onClick: () => {
 							guideSnoozed.add(name);
 							bump((n) => n + 1);
+							notifyPending();
 						} }, "以后再说"))));
 		}
 
 		function DockOverlay({ sessionId, useSessions, useSessionStatus, openWorker, stopWorker, refreshCatalog, openRouter }) {
 			const anchorRef = useRef(null);
 			useAttachmentKeeper(sessionId, anchorRef);
-			const [, pendingTick] = useState(0);
-			useEffect(() => {
-				const listener = () => pendingTick((n) => n + 1);
-				pendingListeners.add(listener);
-				return () => void pendingListeners.delete(listener);
-			}, []);
+			usePendingTick();
 			const hasSessions = typeof useSessions === "function";
 			const origin = hasSessions ? useSessions((s) => s.byId?.[sessionId]?.origin) : void 0;
 			const catalog = hasSessions ? useSessions((s) => s.projectionsBySession?.[sessionId]?.values?.subagentCatalog) : void 0;
