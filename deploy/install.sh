@@ -112,9 +112,18 @@ if [[ "$AUTH" == 1 ]]; then
 	if grep -qs "dsh-auth-gate@0.23.1:" "$profile_dir/pnpm-workspace.yaml"; then
 		echo "= keep login page patch"
 	elif grep -qs "^patchedDependencies:" "$profile_dir/pnpm-workspace.yaml"; then
-		echo "+ add the login page patch under patchedDependencies in $profile_dir/pnpm-workspace.yaml"
-		if [[ $DRY_RUN -eq 0 ]]; then
-			awk '{ print } /^patchedDependencies:/ { print "  dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch" }' \
+		if ! grep -qsE "^patchedDependencies:[[:space:]]*$" "$profile_dir/pnpm-workspace.yaml"; then
+			echo "! add 'dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch' to patchedDependencies in $profile_dir/pnpm-workspace.yaml by hand" >&2
+		else
+			echo "+ add the login page patch under patchedDependencies in $profile_dir/pnpm-workspace.yaml"
+		fi
+		if [[ $DRY_RUN -eq 0 ]] && grep -qsE "^patchedDependencies:[[:space:]]*$" "$profile_dir/pnpm-workspace.yaml"; then
+			# indent the new entry like the first existing one
+			awk -v entry="dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch" '
+				pending { match($0, /^[[:space:]]*/); indent = substr($0, 1, RLENGTH); print (indent == "" ? "  " : indent) entry; pending = 0 }
+				{ print }
+				/^patchedDependencies:[[:space:]]*$/ { pending = 1 }
+				END { if (pending) print "  " entry }' \
 				"$profile_dir/pnpm-workspace.yaml" > "$profile_dir/pnpm-workspace.yaml.new"
 			mv "$profile_dir/pnpm-workspace.yaml.new" "$profile_dir/pnpm-workspace.yaml"
 		fi
