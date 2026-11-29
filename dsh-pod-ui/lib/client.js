@@ -2033,23 +2033,27 @@ div:has(> [data-schedule-reminder-entry]), [data-slot="conversation.session.head
 @keyframes cc-badge-in { from { transform: scale(0); } }
 /* 新会话页：吉祥物和输入框之间留一道空隙，不贴着。display:block 让它不落在一行文字里，点空白处就不会在它旁边放出光标 */
 .cc-hero-mark { display: block; margin: -30px auto 0; user-select: none; }
+/* 吉祥物站在卡片外面、居中放大，卡片只装文字和按钮 */
 .cc-guide {
-	position: fixed; z-index: 30; box-sizing: border-box; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px;
-	border-radius: 18px; border: 1px solid rgba(47, 107, 255, .18);
-	background: linear-gradient(135deg, rgba(47, 107, 255, .07), rgba(20, 163, 168, .05)), rgba(255, 255, 255, .82);
-	backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
-	box-shadow: 0 18px 40px -24px rgba(31, 42, 89, .45), 0 1px 0 rgba(255, 255, 255, .85) inset;
+	position: fixed; z-index: 30; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
 	color: var(--dsw-alias-label-primary, #15181f); font-size: 14px; line-height: 1.55;
 	animation: cc-guide-in .32s cubic-bezier(.2, .8, .2, 1);
 }
-[data-ds-dark-theme] .cc-guide { background: linear-gradient(135deg, rgba(47, 107, 255, .16), rgba(20, 163, 168, .10)), rgba(20, 19, 25, .84); border-color: rgba(129, 148, 255, .26); color: #ecebf2; }
-.cc-guide-mascot { flex: none; display: block; }
-.cc-guide-body { min-width: 0; flex: 1; }
+.cc-guide-mascot { display: block; margin-bottom: -4px; filter: drop-shadow(0 14px 18px rgba(31, 42, 89, .22)); }
+.cc-guide-body {
+	width: 100%; box-sizing: border-box; padding: 16px 20px 14px; text-align: center;
+	border-radius: 20px; border: 1px solid rgba(47, 107, 255, .18);
+	background: linear-gradient(135deg, rgba(47, 107, 255, .07), rgba(20, 163, 168, .05)), rgba(255, 255, 255, .82);
+	backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+	box-shadow: 0 18px 40px -24px rgba(31, 42, 89, .45), 0 1px 0 rgba(255, 255, 255, .85) inset;
+}
+[data-ds-dark-theme] .cc-guide { color: #ecebf2; }
+[data-ds-dark-theme] .cc-guide-body { background: linear-gradient(135deg, rgba(47, 107, 255, .16), rgba(20, 163, 168, .10)), rgba(20, 19, 25, .84); border-color: rgba(129, 148, 255, .26); }
 .cc-guide-title { font-size: 15px; margin-bottom: 2px; }
 .cc-guide-title b { color: var(--cc-accent, #2F6BFF); }
 .cc-guide-say { margin: 0 0 6px; }
-.cc-guide-steps { margin: 0 0 10px; padding-left: 20px; opacity: .82; font-size: 13px; }
-.cc-guide-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-guide-steps { display: table; margin: 0 auto 12px; padding-left: 20px; text-align: left; opacity: .82; font-size: 13px; }
+.cc-guide-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .cc-guide-actions button { border: 1px solid rgba(47, 107, 255, .22); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer; background: rgba(255, 255, 255, .6); color: inherit; }
 .cc-guide-actions .cc-guide-go { background: var(--cc-accent, #2F6BFF); border-color: transparent; color: #fff; }
 .cc-guide-actions .cc-guide-later { border-color: transparent; background: transparent; opacity: .7; }
@@ -5513,7 +5517,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			return true;
 		}
 
-		const GUIDE_MASCOT_PX = 64;
+		const GUIDE_MASCOT_PX = 120;
 		// 「以后再说」只在这次打开页面期间收起，下次进来还会出现
 		const guideSnoozed = new Set();
 		// 站点存储被浏览器禁用时读 window.localStorage 本身就会抛错
