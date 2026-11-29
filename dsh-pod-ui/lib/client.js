@@ -5490,12 +5490,10 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			input.focus();
 			if (input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement) {
 				// 走浏览器原生插入，输入框自己的草稿状态才会跟着更新（只改 value 会被受控组件还原）
-				const hasDraft = input.value.trim() !== "";
-				if (hasDraft) input.setSelectionRange(input.value.length, input.value.length);
-				else input.select();
-				const insert = hasDraft ? `\n\n${text}` : text;
-				if (!document.execCommand("insertText", false, insert)) {
-					Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, hasDraft ? input.value + insert : text);
+				const full = input.value.trim() === "" ? text : `${input.value}\n\n${text}`;
+				input.select();
+				if (!document.execCommand("insertText", false, full)) {
+					Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, full);
 					input.dispatchEvent(new Event("input", { bubbles: true }));
 				}
 			} else {
