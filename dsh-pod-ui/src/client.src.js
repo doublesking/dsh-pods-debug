@@ -4126,10 +4126,12 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 		}
 
 		const GUIDE_MASCOT_PX = 64;
+		// 「以后再说」只在这次打开页面期间收起，下次进来还会出现
+		const guideSnoozed = new Set();
 		function GuideCard({ name, rect }) {
 			const [, bump] = useState(0);
 			const guide = onboardingFor(name);
-			if (guide === null || onboardingDone(window.localStorage, name)) return null;
+			if (guide === null || guideSnoozed.has(name) || onboardingDone(window.localStorage, name)) return null;
 			const finish = () => {
 				markOnboardingDone(window.localStorage, name);
 				bump((n) => n + 1);
@@ -4146,7 +4148,10 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 							if (fillComposer(rect.card, guide.prompt)) finish();
 						} }, "带我设置"),
 						h("button", { type: "button", className: "cc-guide-done", onClick: finish }, "已完成"),
-						h("button", { type: "button", className: "cc-guide-later", onClick: finish }, "以后再说"))));
+						h("button", { type: "button", className: "cc-guide-later", onClick: () => {
+							guideSnoozed.add(name);
+							bump((n) => n + 1);
+						} }, "以后再说"))));
 		}
 
 		function DockOverlay({ sessionId, useSessions, useSessionStatus, openWorker, stopWorker, refreshCatalog, openRouter }) {
