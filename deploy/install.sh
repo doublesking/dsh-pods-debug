@@ -133,8 +133,8 @@ if [[ "$AUTH" == 1 ]]; then
 	run "$DSH_BIN" plugin --profile "$PROFILE" add "dsh-auth-gate@0.23.1"
 	if grep -qs "id: dsh-auth-gate" "$profile_dir/cordis.patch.yml"; then
 		echo "= keep dsh-auth-gate config"
-		if [[ -n "$AUTH_COOKIE_SECURE" ]]; then
-			run sed -i "/id: dsh-auth-gate/,/^- /s/cookieSecure: [a-z]*/cookieSecure: $AUTH_COOKIE_SECURE/" "$profile_dir/cordis.patch.yml"
+		if [[ -n "$AUTH_COOKIE_SECURE$AUTH_ORIGIN" ]]; then
+			echo "! dsh-auth-gate is already configured in $profile_dir/cordis.patch.yml; edit its row by hand${AUTH_COOKIE_SECURE:+ (cookieSecure: $AUTH_COOKIE_SECURE)}${AUTH_ORIGIN:+ (publicHost: \"$AUTH_ORIGIN\")}" >&2
 		fi
 	elif grep -qsE '^[^#[:space:]-]' "$profile_dir/cordis.patch.yml"; then
 		echo "! $profile_dir/cordis.patch.yml is a mapping, not a patch list: add the dsh-auth-gate settings from deploy/dsh-auth-gate/cordis.patch.snippet.yml by hand (cookieSecure: ${AUTH_COOKIE_SECURE:-true})" >&2
