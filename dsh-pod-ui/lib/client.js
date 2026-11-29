@@ -5498,8 +5498,8 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				}
 			} else {
 				// 编辑器不认在末尾单独插入的换行：整段选中，草稿连同话术一次写回
-				const draft = (input.innerText ?? input.textContent ?? "").trim();
-				const full = draft === "" ? text : `${draft}\n\n${text}`;
+				const draft = (input.innerText ?? input.textContent ?? "").trimEnd();
+				const full = draft.trim() === "" ? text : `${draft}\n\n${text}`;
 				window.getSelection()?.selectAllChildren(input);
 				if (!document.execCommand("insertText", false, full)) {
 					input.textContent = full;
