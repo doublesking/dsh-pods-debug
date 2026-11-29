@@ -1,0 +1,10 @@
+[Unit]
+Description=部署只读自检：开机 10 分钟后一次，每天 07:40（CST）一次（Ops 08:00 巡检读结果）
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*-*-* 07:40:00 Asia/Shanghai
+Unit=pod-verify.service
+
+[Install]
+WantedBy=timers.target

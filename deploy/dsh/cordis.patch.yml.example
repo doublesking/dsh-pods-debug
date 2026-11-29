@@ -1,0 +1,26 @@
+# 脱敏 Cordis 补丁配置示例
+# 复制至 /home/dsh/.dsh/profiles/personal/cordis.patch.yml，并将权限设为 0600 (dsh:dsh)
+webserver:
+  host: 127.0.0.1
+  port: 3083
+
+plugins:
+  "ui-brand-official": false
+  "dsh-pod-ui":
+    path: "/home/dsh/plugins/dsh-pod-ui"
+  "dsh-email":
+    path: "/home/dsh/plugins/dsh-email"
+  "pod-muse-nudge":
+    path: "/home/dsh/plugins/pod-muse-nudge"
+
+llm-pi-ai:
+  apiKey: "ENV_DEEPSEEK_API_KEY"
+  maxActiveSubagents: 6
+  maxDepth: 2
+
+agent-instructions:
+  # 全局准则 + 模块准则 + 模块踩坑本（AGENTS.local.md）共用这一份额度，超了 dsh 会先丢掉全局准则
+  maxBytes: 131072
+
+workflow-ptc:
+  maxConcurrentAgents: 3

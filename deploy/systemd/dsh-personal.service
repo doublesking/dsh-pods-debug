@@ -1,0 +1,17 @@
+[Unit]
+Description=DSH Personal Assistant Workbench
+After=network.target
+
+[Service]
+Type=simple
+User=dsh
+Group=dsh
+EnvironmentFile=/etc/dsh-personal.env
+ExecStart=/usr/local/bin/dsh run --profile personal --public-url https://${PUBLIC_DOMAIN}/ --trusted-host ${PUBLIC_DOMAIN}
+Restart=always
+RestartSec=5
+MemoryMax=6G
+TasksMax=8192
+
+[Install]
+WantedBy=multi-user.target

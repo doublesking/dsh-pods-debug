@@ -1,0 +1,17 @@
+table inet pod_browser_fence {
+    chain output {
+        type filter hook output priority 0; policy accept;
+        oifname != "br-podbrowser" accept
+        # 按宿主机真实 DNS 解析器 IP 调整（如云厂商元数据 DNS 169.254.169.254）
+        udp dport 53 ip daddr 169.254.169.254 accept
+        tcp dport 53 ip daddr 169.254.169.254 accept
+        # 使用 reject 而非 drop，避免浏览器挂起拖死 CDP 链接
+        ip daddr 10.0.0.0/8 reject with icmpx type admin-prohibited
+        ip daddr 172.16.0.0/12 reject with icmpx type admin-prohibited
+        ip daddr 192.168.0.0/16 reject with icmpx type admin-prohibited
+        ip daddr 100.64.0.0/10 reject with icmpx type admin-prohibited
+        ip daddr 169.254.0.0/16 reject with icmpx type admin-prohibited
+        ip6 daddr fe80::/10 reject with icmpx type admin-prohibited
+        accept
+    }
+}

@@ -1,0 +1,89 @@
+{
+  "name": "dsh-pod-ui",
+  "version": "1.1.0",
+  "description": "Pod：唯一入口 UI。侧栏 Pod 主会话 + 模块、会话头部、参考图式气泡、单行输入框、Pod 字形状态灯、Worker 气泡飞出飞回",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/config.js",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "node --check lib/client.js && node --check lib/index.js && node --check lib/config.js",
+    "test": "node --test tests/*.test.mjs",
+    "prepack": "node tools/build.mjs"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "dsh-pods",
+    "ui",
+    "glow"
+  ],
+  "license": "UNLICENSED",
+  "author": "doublesking",
+  "homepage": "https://github.com/doublesking/dsh-pods/tree/main/dsh-pod-ui#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/doublesking/dsh-pods.git",
+    "directory": "dsh-pod-ui"
+  },
+  "bugs": {
+    "url": "https://github.com/doublesking/dsh-pods/issues"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.2.1-rc.3 <0.3.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": ">=0.2.1-rc.3 <0.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "kind": "client",
+    "icon": "./icon.svg",
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-api-workspace-controller",
+        "@deepseek-ai/dsh-client-ui-theme",
+        "@deepseek-ai/dsh-api-workspace-files",
+        "@deepseek-ai/dsh-api-remotes"
+      ],
+      "platform": "web"
+    },
+    "capabilities": [
+      "network:ingress"
+    ],
+    "labels": []
+  }
+}

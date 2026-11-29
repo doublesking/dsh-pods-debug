@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="dsh-pod-ui">
+  <defs>
+    <linearGradient id="pod-ui-grad" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0" stop-color="rgb(56,128,255)" stop-opacity=".82"/>
+      <stop offset="1" stop-color="rgb(34,92,255)" stop-opacity=".92"/>
+    </linearGradient>
+  </defs>
+  <circle cx="24" cy="37" r="18" fill="url(#pod-ui-grad)" stroke="rgba(47,107,255,.85)" stroke-width="1.25"/>
+  <circle cx="48" cy="17" r="8" fill="url(#pod-ui-grad)" stroke="rgba(47,107,255,.85)" stroke-width="1.25"/>
+  <circle cx="53" cy="39" r="4.5" fill="url(#pod-ui-grad)" stroke="rgba(47,107,255,.85)" stroke-width="1.25"/>
+</svg>

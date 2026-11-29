@@ -1,0 +1,10 @@
+[Unit]
+Description=Pod Ops 白名单执行器（处理 Ops 模块的请求）
+Documentation=file:///usr/local/libexec/pod-ops/runner.py
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/pod-ops/runner.py
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle

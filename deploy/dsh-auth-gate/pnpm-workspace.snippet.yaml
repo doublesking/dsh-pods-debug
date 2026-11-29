@@ -1,0 +1,3 @@
+# 追加到 profile 目录下的 pnpm-workspace.yaml（dsh plugin add 生成的那份），版本锁定在 package.json 的 "dsh-auth-gate": "0.23.1"
+patchedDependencies:
+  dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch

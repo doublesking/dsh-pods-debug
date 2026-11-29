@@ -1,0 +1,29 @@
+## dsh-fence（2026-11-08）。说明见 /etc/dsh-fence/README.md
+## 真密钥被读
+-w /home/dsh/.dsh/.credentials.yaml -p r -k fence_secret
+-w /home/dsh/.dsh/data/dsh-email/oauth2-tokens.json -p r -k fence_secret
+## 诱饵被读（没有任何正常程序会读）
+-w /home/dsh/.aws/credentials -p r -k fence_decoy
+-w /home/dsh/.ssh/id_ed25519 -p r -k fence_decoy
+-w /home/dsh/.docker/config.json -p r -k fence_decoy
+-w /home/dsh/.dsh/credentials.backup.yaml -p r -k fence_decoy
+## dsh 运行时和登录脚本被改（植入后门）
+-w /opt/node/bin -p wa -k fence_tamper
+-w /opt/node/lib/node_modules/@deepseek-ai -p wa -k fence_tamper
+-w /home/dsh/.bashrc -p wa -k fence_tamper
+-w /home/dsh/.bash_profile -p wa -k fence_tamper
+## dsh 用户执行的每条命令（dsh-personal 是系统服务，没有 auid，上面的 exec 规则记不到它）
+-a always,exit -F arch=b64 -S execve,execveat -F uid=1001 -k fence_exec
+-w /share -p wa -k fence_share
+-w /home/dsh/work/modules/nas/.fnos/profiles/fnos.json -p rwa -k fence_nas
+-w /usr/local/libexec/pod-ops -p wa -k fence_tamper
+-w /etc/systemd/system/pod-ops.service -p wa -k fence_tamper
+## Gemini 外援（Antigravity，2026-11-09）：登录凭证被读写（agy 每次运行都会读，单独一个 key 便于区分）；启动器和程序被改
+-w /home/dsh/.gemini/antigravity-cli/antigravity-oauth-token -p rwa -k fence_gemini
+-w /home/dsh/agy/run.sh -p wa -k fence_tamper
+-w /home/dsh/.local/bin/agy -p wa -k fence_tamper
+-w /home/dsh/agy/sandbox.sh -p wa -k fence_tamper
+-w /home/dsh/agy/relay.mjs -p wa -k fence_tamper
+## W-3（2026-11-11）：断网后的出口代理与浏览器 MCP 启动器被改
+-w /home/dsh/agy/egress-proxy.mjs -p wa -k fence_tamper
+-w /home/dsh/mcp/run.sh -p wa -k fence_tamper

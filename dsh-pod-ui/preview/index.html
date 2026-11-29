@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSH Pods · 液体注水明暗分界切换预览</title>
+<style>
+	/* 清晰的主题样式作用域：默认浅色，body[data-ds-dark-theme] 覆盖深色变量 */
+	:root, body {
+		--dsw-alias-bg-base: #ffffff;
+		--dsw-alias-bg-subtle: #f4f6fb;
+		--dsw-alias-bg-card: #ffffff;
+		--dsw-alias-interactive-bg-hover: #eef1fb;
+		--dsw-alias-border-l3: #dfe3ee;
+		--dsw-alias-label-primary: #15181f;
+		--dsw-alias-label-secondary: #5d6480;
+		--dsw-alias-label-tertiary: #9096a4;
+		--cc-accent: #4d6bfe;
+		--cc-ok: #0f8a52;
+	}
+	body[data-ds-dark-theme] {
+		--dsw-alias-bg-base: #14151a;
+		--dsw-alias-bg-subtle: #1b1d24;
+		--dsw-alias-bg-card: #1d1f27;
+		--dsw-alias-interactive-bg-hover: #252834;
+		--dsw-alias-border-l3: #2a2e3a;
+		--dsw-alias-label-primary: #eef1ff;
+		--dsw-alias-label-secondary: #b9bfd6;
+		--dsw-alias-label-tertiary: #7f869d;
+		--cc-accent: #8194ff;
+		--cc-ok: #3fcf8e;
+	}
+	* { box-sizing: border-box; }
+	html, body {
+		margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif;
+		background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
+	}
+	.app {
+		display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100vh; overflow: hidden;
+	}
+	.app.is-mobile {
+		max-width: 390px; margin: 0 auto; border-left: 1px solid var(--dsw-alias-border-l3); border-right: 1px solid var(--dsw-alias-border-l3);
+		grid-template-columns: 1fr;
+	}
+	.sidebar {
+		display: flex; flex-direction: column; justify-content: space-between;
+		background: var(--dsw-alias-bg-subtle); border-right: 1px solid var(--dsw-alias-border-l3);
+		padding: 18px 14px 12px; min-height: 0;
+	}
+	.app.is-mobile .sidebar {
+		position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 390px; height: auto;
+		z-index: 30; border-right: 0; border-top: 1px solid var(--dsw-alias-border-l3); padding: 8px 14px;
+	}
+	.app.is-mobile .side-top { display: none; }
+	.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; padding: 4px 6px 14px; }
+	.brand-pre { color: var(--cc-accent); }
+	.mod-list { display: flex; flex-direction: column; gap: 6px; }
+	.mod-item {
+		display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+		background: var(--dsw-alias-bg-card); border: 1px solid var(--dsw-alias-border-l3); font-size: 14px;
+	}
+	.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cc-accent); }
+	.cc-foot {
+		display: flex; align-items: center; gap: 10px; padding: 12px 4px 4px;
+		border-top: 1px solid var(--dsw-alias-border-l3);
+	}
+	.app.is-mobile .cc-foot { border-top: 0; padding: 0; }
+	.cc-me-av {
+		display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+		background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); font-size: 13px; font-weight: 600;
+	}
+	.cc-me-name { font-size: 16px; margin-right: auto; font-weight: 500; }
+	.cc-icon-btn {
+		display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%;
+		background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer;
+	}
+	.cc-icon-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+	.main {
+		display: flex; flex-direction: column; min-width: 0; height: 100%; overflow-y: auto; position: relative;
+	}
+	.app.is-mobile .main { padding-bottom: 68px; }
+	.sticky-head {
+		position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+		padding: 14px 24px; background: color-mix(in srgb, var(--dsw-alias-bg-base) 86%, transparent);
+		backdrop-filter: blur(10px); border-bottom: 1px solid var(--dsw-alias-border-l3);
+	}
+	.content { max-width: 820px; width: 100%; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+	.card {
+		background: var(--dsw-alias-bg-card); border: 1px solid var(--dsw-alias-border-l3);
+		border-radius: 16px; padding: 16px 18px;
+	}
+	.card h3 { margin: 0 0 10px; font-size: 15px; }
+	.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+	.btn {
+		padding: 7px 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l3);
+		background: var(--dsw-alias-bg-subtle); color: var(--dsw-alias-label-primary); cursor: pointer; font: inherit; font-size: 13px;
+	}
+	.btn:hover { background: var(--dsw-alias-interactive-bg-hover); }
+	.btn.primary { background: var(--cc-accent); color: #fff; border-color: transparent; }
+	input[type="text"], textarea, select {
+		width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l3);
+		background: var(--dsw-alias-bg-subtle); color: var(--dsw-alias-label-primary); font: inherit; font-size: 14px;
+	}
+	.chat-bubble {
+		padding: 12px 16px; border-radius: 18px 18px 18px 6px; background: var(--dsw-alias-bg-subtle);
+		width: fit-content; max-width: 85%; line-height: 1.55; font-size: 14.5px;
+	}
+	.chat-bubble.user {
+		align-self: flex-end; border-radius: 18px 18px 6px 18px;
+		background: color-mix(in srgb, var(--cc-accent) 16%, var(--dsw-alias-bg-base));
+	}
+	.status-pill {
+		font-size: 12px; padding: 3px 9px; border-radius: 999px;
+		background: color-mix(in srgb, var(--cc-ok) 15%, transparent); color: var(--cc-ok);
+	}
+	.fixed-fab {
+		position: fixed; right: 20px; bottom: 20px; z-index: 20; padding: 8px 14px; border-radius: 999px;
+		background: var(--dsw-alias-bg-card); border: 1px solid var(--dsw-alias-border-l3);
+		font-size: 12.5px; color: var(--dsw-alias-label-secondary); box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .25);
+	}
+	.app.is-mobile .fixed-fab { bottom: 72px; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+	<aside class="sidebar">
+		<div class="side-top">
+			<div class="brand">
+				<svg width="26" height="26" viewBox="0 0 64 64" fill="var(--cc-accent)"><circle cx="24" cy="37" r="18"/><circle cx="48" cy="17" r="8"/><circle cx="53" cy="39" r="4.5"/></svg>
+				<span><span class="brand-pre">DSH</span> Pods</span>
+			</div>
+			<div class="mod-list">
+				<div class="mod-item"><span class="dot"></span><span>Pod · 主会话</span></div>
+				<div class="mod-item"><span class="dot" style="background:#f59e0b"></span><span>Inbox · 邮件管家</span></div>
+				<div class="mod-item"><span class="dot" style="background:#2f9bff"></span><span>Surf · 浏览器</span></div>
+			</div>
+		</div>
+		<div class="cc-foot">
+			<span class="cc-me-av" aria-hidden="true">DS</span>
+			<span class="cc-me-name">Doubles</span>
+			<button type="button" class="cc-icon-btn" id="themeToggleBtn" aria-label="切换主题" title="从左下角注水切换明暗主题"></button>
+		</div>
+	</aside>
+
+	<main class="main" id="scrollArea">
+		<header class="sticky-head">
+			<strong>DSH Pods · 左下角注水明暗分界切换预览</strong>
+			<span class="status-pill" id="themeBadge">当前：浅色模式</span>
+		</header>
+
+		<div class="content">
+			<div class="card">
+				<h3>1. 视口与交互测试（水面即明暗分界线，湍急微浪上升）</h3>
+				<div class="row">
+					<button type="button" class="btn primary" id="triggerPourBtn">触发注水切换</button>
+					<button type="button" class="btn" id="rapidInterruptBtn">连点中断测试（快速连切 2 次）</button>
+					<button type="button" class="btn" id="viewportToggleBtn">切换到手机宽度 (390px)</button>
+					<label class="row" style="font-size:13px; gap:6px; cursor:pointer">
+						<input type="checkbox" id="reducedMotionCheck"> 模拟减少动态效果
+					</label>
+				</div>
+				<p id="statusLog" style="margin:10px 0 0; font-size:12.5px; color:var(--dsw-alias-label-secondary)">就绪：点击左下角月亮/太阳图标或上方按钮开始预览。</p>
+			</div>
+
+			<div class="card">
+				<h3>2. 表单与业务状态保留测试（切换主题时不应丢失）</h3>
+				<div style="display:grid; gap:10px">
+					<input type="text" id="draftInput" value="测试输入内容：切换明暗主题后仍保留">
+					<textarea id="draftTextarea" rows="2">多行草稿文本：sticky 顶栏、滚动位置与输入焦点均保持原样。</textarea>
+					<div class="row">
+						<select id="draftSelect" style="width:auto">
+							<option value="pod">Pod 主会话</option>
+							<option value="surf">Surf 模块</option>
+							<option value="ops">Ops 模块</option>
+						</select>
+						<label class="row" style="font-size:13px; gap:6px"><input type="checkbox" id="draftCheck" checked> 保持勾选状态</label>
+						<span style="font-size:13px; color:var(--dsw-alias-label-secondary)">计数器：<b id="counterVal">0</b></span>
+						<button type="button" class="btn" id="incBtn">+1</button>
+					</div>
+				</div>
+			</div>
+
+			<div class="chat-bubble user">请从左下角主题按钮注水，水面作为明暗分界线慢慢淹没整个画面。</div>
+			<div class="chat-bubble">已重构：水面上方保持旧主题，水面下方呈现新主题，液面以小振幅多频湍急微澜自下而上淹没全屏，并已移除所有声音图标、组件与代码。</div>
+			<div class="chat-bubble" style="min-height:220px">占位消息块（用于产生垂直滚动条，便于验证滚动后切换主题的视觉一致性）。</div>
+		</div>
+	</main>
+	<div class="fixed-fab">fixed 浮标对齐检查</div>
+</div>
+
+<script type="module">
+	import { createThemePour } from "../src/theme-pour.js";
+
+	const THEME_KEY = "cc-preview-theme-v1";
+	const SUN_SVG = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></svg>';
+	const MOON_SVG = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M16 12.2A6.5 6.5 0 0 1 7.8 4a6.5 6.5 0 1 0 8.2 8.2z"/></svg>';
+
+	const pour = createThemePour();
+
+	const app = document.getElementById("app");
+	const themeToggleBtn = document.getElementById("themeToggleBtn");
+	const themeBadge = document.getElementById("themeBadge");
+	const statusLog = document.getElementById("statusLog");
+	const reducedMotionCheck = document.getElementById("reducedMotionCheck");
+	const viewportToggleBtn = document.getElementById("viewportToggleBtn");
+
+	let currentTheme = localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+	let counter = 0;
+
+	function applyThemeDom(scheme) {
+		currentTheme = scheme;
+		document.body.toggleAttribute("data-ds-dark-theme", scheme === "dark");
+		localStorage.setItem(THEME_KEY, scheme);
+		themeToggleBtn.innerHTML = scheme === "dark" ? MOON_SVG : SUN_SVG;
+		themeBadge.textContent = scheme === "dark" ? "当前：深色模式" : "当前：浅色模式";
+	}
+
+	applyThemeDom(currentTheme);
+
+	function toggleWithPour() {
+		const next = currentTheme === "dark" ? "light" : "dark";
+		if (reducedMotionCheck.checked) {
+			applyThemeDom(next);
+			statusLog.textContent = `已降级为即时切换 → ${next}（模拟减少动态效果）`;
+			return;
+		}
+		pour.pour({
+			originEl: themeToggleBtn,
+			direction: next,
+			applyTheme: () => applyThemeDom(next),
+			onStart: (dir) => {
+				statusLog.textContent = `开始注水切换 → ${dir}`;
+			},
+			onProgress: (st) => {
+				statusLog.textContent = `阶段：${st.phase} · 进度：${Math.round(st.progress * 100)}%`;
+			},
+			onFinish: () => {
+				statusLog.textContent = `切换完成：${currentTheme}`;
+			},
+			onCancel: () => {
+				statusLog.textContent = "前一次动画已中断清理，并无缝衔接新切换";
+			}
+		});
+	}
+
+	themeToggleBtn.addEventListener("click", toggleWithPour);
+	document.getElementById("triggerPourBtn").addEventListener("click", toggleWithPour);
+	document.getElementById("rapidInterruptBtn").addEventListener("click", () => {
+		toggleWithPour();
+		setTimeout(toggleWithPour, 260);
+	});
+	viewportToggleBtn.addEventListener("click", () => {
+		const mobile = app.classList.toggle("is-mobile");
+		viewportToggleBtn.textContent = mobile ? "切换回桌面全宽" : "切换到手机宽度 (390px)";
+	});
+	document.getElementById("incBtn").addEventListener("click", () => {
+		counter += 1;
+		document.getElementById("counterVal").textContent = String(counter);
+	});
+</script>
+</body>
+</html>

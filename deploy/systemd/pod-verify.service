@@ -1,0 +1,21 @@
+[Unit]
+Description=DSH Pods 部署只读自检（结果写 /var/lib/pod-verify/latest.txt，Ops 巡检读它，有 FAIL 发邮件）
+Documentation=file:///usr/local/libexec/pod-verify/verify-e2e.sh
+After=network-online.target dsh-personal.service docker.service pod-browser-fence.service auditd.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# 以 root 跑才能查 nft、auditctl、sudo -l 和 /etc/dsh-personal.env；脚本必须是 root 所有的那份副本，不能指向 dsh 能改的仓库检出。
+# 第 3 项单元测试会执行仓库里的测试代码，root 下不跑（UNIT_TESTS=0）。
+ExecStart=/bin/bash /usr/local/libexec/pod-verify/verify-e2e.sh --save /var/lib/pod-verify
+Environment=UNIT_TESTS=0
+# 有 FAIL 时退出码 1：这是检查结果，不算单元失败，免得 Ops 巡检再报一条「失败的单元」
+SuccessExitStatus=1
+StateDirectory=pod-verify
+StateDirectoryMode=0755
+UMask=0022
+TimeoutStartSec=5min
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes

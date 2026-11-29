@@ -1,0 +1,13 @@
+# Pod 唯一入口 UI：接管侧栏品牌位，所以停用官方品牌行；再插入本插件的一行。
+# 卸载本插件时 dsh 会撤掉整份补丁，官方品牌行随之恢复。
+- id: ui-brand-official
+  disabled: true
+
+- insert:
+    - id: pod-ui
+      name: dsh-pod-ui
+      # 可选配置（都有默认值，不写即可用）：
+      # config:
+      #   workDir: /srv/pod/work          # 默认 $HOME/work
+      #   modules: [Inbox, Todo, { name: Notes, desc: 笔记, dir: modules/notes }]
+      #   externalBoards: false           # 关掉 Gemini / Muse 外援面板；也可写 { gemini: true, muse: false }

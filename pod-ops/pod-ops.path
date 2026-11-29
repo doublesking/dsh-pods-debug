@@ -1,0 +1,9 @@
+[Unit]
+Description=监视 Ops 请求目录，有新请求就启动 pod-ops.service
+
+[Path]
+PathChanged=/home/dsh/work/modules/ops/requests
+Unit=pod-ops.service
+
+[Install]
+WantedBy=multi-user.target

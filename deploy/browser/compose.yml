@@ -1,0 +1,40 @@
+version: '3.8'
+services:
+  pod-browser:
+    image: lscr.io/linuxserver/chromium:latest
+    container_name: pod-browser
+    hostname: pod-browser
+    environment:
+      - PUID=1002
+      - PGID=1002
+      - TZ=Asia/Shanghai
+      - CUSTOM_PORT=3000
+    volumes:
+      # RHEL/Rocky/Oracle SELinux Enforcing 宿主机请在卷末尾添加 :Z
+      - /srv/pod-browser/config:/config
+      - /srv/pod-downloads:/downloads
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      br-podbrowser:
+        ipv4_address: 172.28.10.2
+    restart: always
+
+  pod-browser-cdp:
+    image: alpine:latest
+    container_name: pod-browser-cdp
+    command: socat TCP-LISTEN:9223,fork,reuseaddr TCP:pod-browser:9222
+    ports:
+      - "127.0.0.1:9224:9223"
+    networks:
+      - br-podbrowser
+    depends_on:
+      - pod-browser
+    restart: always
+
+networks:
+  br-podbrowser:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24

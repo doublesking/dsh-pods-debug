@@ -1,0 +1,8 @@
+# Muse 新契约提醒：只插入本插件一行，不改任何 dsh 自带插件的配置。
+- insert:
+    - id: pod-muse-nudge
+      name: pod-muse-nudge
+      # 可选配置（都有默认值，不写即可用）：
+      # config:
+      #   workDir: /srv/pod/work          # 默认 $HOME/work；tasksDir / boardFile / stateDir / surfCwd / podCwd 都从它推出
+      #   pollMs: 20000

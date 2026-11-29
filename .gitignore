@@ -1,0 +1,30 @@
+# macOS & Agent metadata
+.DS_Store
+.claude/
+.gemini/
+
+# Python cache
+**/__pycache__/
+*.pyc
+
+# Sensitive credentials, keys & host configs (NEVER commit)
+*.key
+*.pem
+ssh_config
+.env
+.env.*
+remote/
+remote-v2.tgz
+
+# Chat histories, scratch scripts & temporary drafts
+history/
+chun-status.sh
+w1-draft/
+ui-prototype/
+ops-ticket-*.md
+muse-probe-*.md
+DSH-Pods-总体架构与从零复现部署指南.txt
+蓝色大肥鱼/
+modules/ops/tickets/
+modules/ops/reports/
+modules/ops/domain

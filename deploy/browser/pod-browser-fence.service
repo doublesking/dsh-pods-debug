@@ -1,0 +1,13 @@
+[Unit]
+Description=Pod Browser Output Network Fence
+After=firewalld.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/sbin/nft -f /etc/nftables/pod-browser-fence.nft
+ExecStop=/sbin/nft delete table inet pod_browser_fence
+
+[Install]
+WantedBy=multi-user.target

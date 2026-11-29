@@ -1,0 +1,567 @@
+diff --git a/lib/client.js b/lib/client.js
+index a38302c..cb13bb0 100644
+--- a/lib/client.js
++++ b/lib/client.js
+@@ -287,7 +287,7 @@ window.__ModuleLoader__.load({
+ 			[ACCOUNT_KEYS.confirm]: "确认新密码",
+ 			[ACCOUNT_KEYS.code]: "动态验证码",
+ 			[ACCOUNT_KEYS.codeHint]: "已开启两步验证时填写 6 位动态码，否则留空。",
+-			[ACCOUNT_KEYS.policyHint]: "新密码至少 14 个字符，且包含大写字母、小写字母、数字和特殊字符，不能与当前密码相同。",
++			[ACCOUNT_KEYS.policyHint]: "新密码至少 8 个字符，且包含大写字母、小写字母、数字和特殊字符，不能与当前密码相同。",
+ 			[ACCOUNT_KEYS.submit]: "修改密码",
+ 			[ACCOUNT_KEYS.submitting]: "提交中...",
+ 			[ACCOUNT_KEYS.success]: "密码已改，请重新登录。当前设备也已登出。",
+@@ -302,7 +302,7 @@ window.__ModuleLoader__.load({
+ 			[ACCOUNT_KEYS.lockedPlain]: "尝试次数过多，请稍后重试。",
+ 			[ACCOUNT_KEYS.unavailable]: "服务暂时不可用，请稍后重试。",
+ 			[ACCOUNT_KEYS.generic]: "修改失败，请稍后重试。",
+-			[ACCOUNT_KEYS.ruleMinLength]: "至少 14 个字符",
++			[ACCOUNT_KEYS.ruleMinLength]: "至少 8 个字符",
+ 			[ACCOUNT_KEYS.ruleMaxLength]: "不超过 256 个字符",
+ 			[ACCOUNT_KEYS.ruleUppercase]: "包含大写字母",
+ 			[ACCOUNT_KEYS.ruleLowercase]: "包含小写字母",
+@@ -335,7 +335,7 @@ window.__ModuleLoader__.load({
+ 			[ACCOUNT_KEYS.confirm]: "Confirm new password",
+ 			[ACCOUNT_KEYS.code]: "Verification code",
+ 			[ACCOUNT_KEYS.codeHint]: "Enter the 6-digit code when two-factor authentication is on, otherwise leave it empty.",
+-			[ACCOUNT_KEYS.policyHint]: "At least 14 characters with an uppercase letter, a lowercase letter, a digit and a special character; it must differ from the current password.",
++			[ACCOUNT_KEYS.policyHint]: "At least 8 characters with an uppercase letter, a lowercase letter, a digit and a special character; it must differ from the current password.",
+ 			[ACCOUNT_KEYS.submit]: "Change password",
+ 			[ACCOUNT_KEYS.submitting]: "Submitting...",
+ 			[ACCOUNT_KEYS.success]: "Password changed. Please sign in again. This device has been signed out too.",
+@@ -350,7 +350,7 @@ window.__ModuleLoader__.load({
+ 			[ACCOUNT_KEYS.lockedPlain]: "Too many attempts. Try again later.",
+ 			[ACCOUNT_KEYS.unavailable]: "The service is temporarily unavailable. Please try again later.",
+ 			[ACCOUNT_KEYS.generic]: "Could not change the password. Please try again later.",
+-			[ACCOUNT_KEYS.ruleMinLength]: "at least 14 characters",
++			[ACCOUNT_KEYS.ruleMinLength]: "at least 8 characters",
+ 			[ACCOUNT_KEYS.ruleMaxLength]: "at most 256 characters",
+ 			[ACCOUNT_KEYS.ruleUppercase]: "an uppercase letter",
+ 			[ACCOUNT_KEYS.ruleLowercase]: "a lowercase letter",
+@@ -3052,7 +3052,7 @@ window.__ModuleLoader__.load({
+ 			[ADMIN_KEYS.confirm]: "确认新密码",
+ 			[ADMIN_KEYS.code]: "动态验证码",
+ 			[ADMIN_KEYS.codeHint]: "你已开启两步验证，重置他人密码需填写动态码。",
+-			[ADMIN_KEYS.policyHint]: "新密码至少 14 个字符，且含大写字母、小写字母、数字和特殊字符。",
++			[ADMIN_KEYS.policyHint]: "新密码至少 8 个字符，且含大写字母、小写字母、数字和特殊字符。",
+ 			[ADMIN_KEYS.submit]: "检查重置",
+ 			[ADMIN_KEYS.submitting]: "提交中...",
+ 			[ADMIN_KEYS.successRevoked]: "已重置，该用户的会话已全部吊销。",
+@@ -3110,7 +3110,7 @@ window.__ModuleLoader__.load({
+ 			[ADMIN_KEYS.confirm]: "Confirm new password",
+ 			[ADMIN_KEYS.code]: "Verification code",
+ 			[ADMIN_KEYS.codeHint]: "Two-factor is on for your account, so resetting another user needs a code.",
+-			[ADMIN_KEYS.policyHint]: "At least 14 characters with an uppercase letter, a lowercase letter, a digit and a special character.",
++			[ADMIN_KEYS.policyHint]: "At least 8 characters with an uppercase letter, a lowercase letter, a digit and a special character.",
+ 			[ADMIN_KEYS.submit]: "Review reset",
+ 			[ADMIN_KEYS.submitting]: "Submitting...",
+ 			[ADMIN_KEYS.successRevoked]: "Reset done. All of that user's sessions were revoked.",
+diff --git a/lib/host/entities/user/model/password-policy.js b/lib/host/entities/user/model/password-policy.js
+index 34a9359..94cbe5d 100644
+--- a/lib/host/entities/user/model/password-policy.js
++++ b/lib/host/entities/user/model/password-policy.js
+@@ -1,5 +1,5 @@
+ /** 最短长度（P1）。 */
+-export const PASSWORD_MIN_LENGTH = 14;
++export const PASSWORD_MIN_LENGTH = 8;
+ /** 最长长度（P1）：防超长输入拖 scrypt，413 只是请求级兜底。 */
+ export const PASSWORD_MAX_LENGTH = 256;
+ /** 四类字符判定：大写 / 小写 / 数字 / 非字母数字（空格算 special）。 */
+diff --git a/lib/host/features/bootstrap/api/setup-endpoint.js b/lib/host/features/bootstrap/api/setup-endpoint.js
+index c4b62cc..28fb8f5 100644
+--- a/lib/host/features/bootstrap/api/setup-endpoint.js
++++ b/lib/host/features/bootstrap/api/setup-endpoint.js
+@@ -7,11 +7,11 @@ import { setupConfiguredHtml, setupPageHtml, setupResultHtml } from "../model/se
+ const UNTRUSTED_ORIGIN = "untrusted origin";
+ const ALREADY_CONFIGURED = "already configured";
+ const UNAUTHORIZED = "unauthorized";
+-const SAVE_FAILED = "Could not store the access token. Set DSH_AUTH_TOKEN in the environment and restart dsh.";
+-const ADMIN_FAILED = "Could not create the administrator account. Check the users file and retry.";
+-const MISMATCH = "The two passwords do not match.";
+-const INVALID = "Check the username and password rules and retry. Passwords need at least 14 characters with upper case, lower case, a digit and a symbol.";
+-const CONFLICT = "That username already exists.";
++const SAVE_FAILED = "无法保存访问令牌。请在环境变量里设置 DSH_AUTH_TOKEN 后重启 dsh。";
++const ADMIN_FAILED = "无法创建管理员账号，请检查用户文件后重试。";
++const MISMATCH = "两次输入的密码不一致。";
++const INVALID = "用户名或密码不符合要求，请重试。密码至少 8 位，需要同时包含大写字母、小写字母、数字和符号。";
++const CONFLICT = "这个用户名已经存在。";
+ /**
+  * 首次配置向导的两个方法（`/auth/setup`：GET 渲染、POST 提交；webserver 的 exact 表按
+  * pathname 建键，GET/POST 不能注册成两条路由）。
+diff --git a/lib/host/features/bootstrap/model/respond.js b/lib/host/features/bootstrap/model/respond.js
+index 87ed65e..8cc204d 100644
+--- a/lib/host/features/bootstrap/model/respond.js
++++ b/lib/host/features/bootstrap/model/respond.js
+@@ -24,7 +24,7 @@ export function sendHtml(res, status, html) {
+ /** 纯文本拒绝（禁缓存）：固定句子，绝不回显请求内容。 */
+ export function sendText(res, status, body, headers = {}) {
+     res.setHeader("cache-control", "no-store");
+-    res.writeHead(status, { "content-type": "text/plain", ...headers });
++    res.writeHead(status, { "content-type": "text/plain; charset=utf-8", ...headers });
+     res.end(body);
+ }
+ //# sourceMappingURL=respond.js.map
+\ No newline at end of file
+diff --git a/lib/host/features/bootstrap/model/setup-page.js b/lib/host/features/bootstrap/model/setup-page.js
+index ef4ad8a..5b3ffce 100644
+--- a/lib/host/features/bootstrap/model/setup-page.js
++++ b/lib/host/features/bootstrap/model/setup-page.js
+@@ -28,7 +28,7 @@ const SETUP_STYLE = `
+ `;
+ function page(title, body) {
+     return `<!doctype html>
+-<html lang="en">
++<html lang="zh-CN">
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+@@ -45,75 +45,74 @@ ${body}
+ function summaryHtml(input) {
+     const rows = input.mode === "token"
+         ? [
+-            ["Mode", "token (one shared access token)"],
+-            ["Credential reference", input.tokenRef],
++            ["模式", "token（全实例共用一个访问令牌）"],
++            ["凭据引用", input.tokenRef],
+         ]
+         : [
+-            ["Mode", "password (per-user accounts)"],
+-            ["Users file", input.usersPath],
++            ["模式", "password（按用户分账号）"],
++            ["用户文件", input.usersPath],
+         ];
+-    rows.push(["Cookie Secure flag", input.cookieSecure ? "on (HTTPS only)" : "off (plain HTTP)"]);
+-    rows.push(["Session lifetime", `${input.sessionTtl} seconds`]);
++    rows.push(["Cookie Secure", input.cookieSecure ? "开（仅 HTTPS）" : "关（纯 HTTP）"]);
++    rows.push(["会话有效期", `${input.sessionTtl} 秒`]);
+     const items = rows
+         .map(([name, value]) => `<dt>${escapeHtml(name)}</dt><dd>${escapeHtml(value)}</dd>`)
+         .join("");
+     return `<dl class="summary">${items}</dl>
+-<p class="note">These are startup settings. To change them, edit <code>$DSH_HOME/cordis.patch.yml</code> and restart dsh.</p>`;
++<p class="note">这些是启动设置，要修改请编辑 <code>$DSH_HOME/cordis.patch.yml</code> 并重启 dsh。</p>`;
+ }
+ /** 模式相关的表单主体：token 模式只有一个按钮，password 模式是三个字段的建号表单。 */
+ function formBodyHtml(input) {
+     if (input.mode === "token") {
+-        return `<p class="hint">Create one access token for this instance. It is shown once, right after it is saved.</p>
+-<button type="submit">Generate access token</button>`;
++        return `<p class="hint">为这台实例生成一个访问令牌，它只在保存后显示一次。</p>
++<button type="submit">生成访问令牌</button>`;
+     }
+-    return `<p class="hint">Create the first administrator account. Passwords need at least 14 characters with upper case, lower case, a digit and a symbol.</p>
+-<div class="field"><label for="username">Username</label><input id="username" type="text" name="username" autocomplete="username" placeholder="Administrator name" required autofocus spellcheck="false"></div>
+-<div class="field"><label for="password">Password</label><input id="password" type="password" name="password" autocomplete="new-password" placeholder="At least 14 characters" required></div>
+-<div class="field"><label for="confirm">Confirm password</label><input id="confirm" type="password" name="confirm" autocomplete="new-password" placeholder="Repeat the password" required></div>
+-<button type="submit">Create administrator</button>`;
++    return `<p class="hint">创建第一个管理员账号。密码至少 8 位，需要同时包含大写字母、小写字母、数字和符号。</p>
++<div class="field"><label for="username">用户名</label><input id="username" type="text" name="username" autocomplete="username" placeholder="管理员名称" required autofocus spellcheck="false"></div>
++<div class="field"><label for="password">密码</label><input id="password" type="password" name="password" autocomplete="new-password" placeholder="至少 8 位" required></div>
++<div class="field"><label for="confirm">确认密码</label><input id="confirm" type="password" name="confirm" autocomplete="new-password" placeholder="再输一次密码" required></div>
++<button type="submit">创建管理员</button>`;
+ }
+ /** 向导页（GET，bootstrap 会话）。 */
+ export function setupPageHtml(input) {
+     const errorHtml = input.error === undefined
+         ? ""
+         : `<p class="error" id="err" role="alert">${escapeHtml(input.error)}</p>`;
+-    return page("First run - dsh-auth-gate", `<main class="card wide">
++    return page("首次设置 · DSH Pods", `<main class="card wide">
+ <div class="head">
+-<h1 class="kicker">First run</h1>
+-<p class="host" dir="ltr">Set up this instance</p>
++<h1 class="kicker">首次设置</h1>
++<p class="host" dir="ltr">设置这台实例</p>
+ </div>
+ <form method="post" action="${SETUP_PATH}">
+ ${errorHtml}${formBodyHtml(input)}
+ </form>
+-${summaryHtml(input)}
+ </main>`);
+ }
+ /** token 模式的提交结果页：新令牌只在这里出现一次。 */
+ export function setupResultHtml(input) {
+     const unreadableHtml = input.unreadable
+-        ? `<p class="note">This process could not read the token back. Restart dsh so it becomes the only credential, and keep the token safe until then.</p>`
++        ? `<p class="note">这个进程没能读回令牌。请重启 dsh，让它成为唯一的凭据；在此之前请妥善保管令牌。</p>`
+         : "";
+-    return page("Access token - dsh-auth-gate", `<main class="card wide">
++    return page("访问令牌 · DSH Pods", `<main class="card wide">
+ <div class="head">
+-<h1 class="kicker">Access token</h1>
+-<p class="host" dir="ltr">Saved</p>
++<h1 class="kicker">访问令牌</h1>
++<p class="host" dir="ltr">已保存</p>
+ </div>
+-<p class="hint">Copy this token now. It is shown once and cannot be recovered; if you lose it, overwrite or delete that entry in $DSH_HOME/.credentials.yaml (stored credentials take precedence over the environment) and restart dsh.</p>
++<p class="hint">现在就复制这个令牌，它只显示这一次，无法找回。如果丢了，覆盖或删除 $DSH_HOME/.credentials.yaml 里的那一项（已存的凭据优先于环境变量），然后重启 dsh。</p>
+ <div class="token"><code>${escapeHtml(input.token)}</code></div>
+ ${unreadableHtml}
+-<a class="back" href="${CONTINUE_PATH}">Continue to dsh</a>
++<a class="back" href="${CONTINUE_PATH}">进入 dsh</a>
+ </main>`);
+ }
+ /** 已有正式会话访问向导：实例已经配置过，说明去哪儿。 */
+ export function setupConfiguredHtml() {
+-    return page("Already configured - dsh-auth-gate", `<main class="card">
++    return page("已完成设置 · DSH Pods", `<main class="card">
+ <div class="head">
+-<h1 class="kicker">Already configured</h1>
+-<p class="host" dir="ltr">Nothing to do</p>
++<h1 class="kicker">已完成设置</h1>
++<p class="host" dir="ltr">无需操作</p>
+ </div>
+-<p class="hint">This instance already has credentials, so the first-run wizard is closed.</p>
+-<a class="back" href="/">Go to dsh</a>
+-<a class="back" href="${LOGIN_PATH}">Sign in</a>
++<p class="hint">这台实例已经有凭据，首次设置向导已关闭。</p>
++<a class="back" href="/">进入 dsh</a>
++<a class="back" href="${LOGIN_PATH}">登录</a>
+ </main>`);
+ }
+ //# sourceMappingURL=setup-page.js.map
+\ No newline at end of file
+diff --git a/lib/host/features/password/model/login-notice.js b/lib/host/features/password/model/login-notice.js
+index 416b732..8a98786 100644
+--- a/lib/host/features/password/model/login-notice.js
++++ b/lib/host/features/password/model/login-notice.js
+@@ -14,7 +14,7 @@ import { PASSWORD_CHANGED_NOTICE } from "../../../shared/protocol/index.js";
+ /** 原因键定义在跨半边契约 `src/protocol/`（D31，client 的改密后跳转用同一个常量），这里转出给 host 用。 */
+ export { PASSWORD_CHANGED_NOTICE };
+ /** 改密后的登录卡提示（英文：登录卡片整体是服务端渲染英文，与 D20 失败文案同语言）。 */
+-export const PASSWORD_CHANGED_TEXT = "Your password was changed. Sign in with your new password.";
++export const PASSWORD_CHANGED_TEXT = "密码已修改，请用新密码登录。";
+ /** 白名单解析：命中返回常量文案，否则 undefined（缺省时卡片不渲染 notice 槽）。 */
+ export function resolveLoginNotice(value) {
+     return value === PASSWORD_CHANGED_NOTICE ? PASSWORD_CHANGED_TEXT : undefined;
+diff --git a/lib/host/features/password/ui/login-failure-pages.js b/lib/host/features/password/ui/login-failure-pages.js
+index 9213565..76e1a2a 100644
+--- a/lib/host/features/password/ui/login-failure-pages.js
++++ b/lib/host/features/password/ui/login-failure-pages.js
+@@ -2,27 +2,26 @@ import { passkeyOnlyLoginPageHtml, passwordLoginPageHtml, totpChallengePageHtml,
+ import { setPasskeyPermissionsPolicy } from "../../../shared/http/index.js";
+ import { loginPath } from "../../../shared/protocol/index.js";
+ /** 未知用户 / 错口令 / 禁用三态共用的唯一常量（P9 反枚举）。 */
+-export const INVALID_CREDENTIALS = "Invalid username or password.";
++export const INVALID_CREDENTIALS = "用户名或密码不正确。";
+ /**
+  * 口令登录被策略关闭时的唯一常量（`passkey: "required"`）。不复用 `INVALID_CREDENTIALS`：
+  * 这里凭据可能完全正确，说「用户名或密码错」会把用户引向改密码这条死路。
+  */
+-export const PASSKEY_ONLY_DISABLED_TEXT = "This instance requires a passkey. Password sign-in is disabled.";
++export const PASSKEY_ONLY_DISABLED_TEXT = "这台实例只允许用通行密钥登录，密码登录已关闭。";
+ /**
+  * TOTP 第二段拒绝的唯一常量（D21）：错码、重放码、账号已无 secret 三态共用。
+  * 不复用 `INVALID_CREDENTIALS`：走到这一步口令是对的，说「用户名或密码错」会指向错误的
+  * 手因；也不能细分重放/过期/漂移，否则等于给攻击者一个反馈探针。
+  */
+-export const INVALID_TOTP_CODE = "Invalid or expired code.";
++export const INVALID_TOTP_CODE = "验证码不正确或已过期。";
+ /**
+  * 锁定文案（429）：按「这个网络」而非「你的账号」陈述，桶按客户端 IP（#82）时不会指控错人；
+  * 不显示剩余次数，也不承诺自助重置（本产品没有）。
+  */
+ export function lockoutMessage(retryAfterSeconds) {
+-    const unit = retryAfterSeconds === 1 ? "second" : "seconds";
+-    return ("Too many sign-in attempts from this network. " +
+-        `Try again in ${retryAfterSeconds} ${unit}. ` +
+-        "There is no password reset, so ask the instance owner if you are stuck.");
++    return ("这个网络的登录尝试次数太多了。" +
++        `请 ${retryAfterSeconds} 秒后再试。` +
++        "这里没有找回密码功能，如果进不去，请联系实例管理员。");
+ }
+ /** 401 错凭据：HTML 卡片 + error slot（用户名回填、密码必然为空）。 */
+ export function sendInvalidCredentials(res, ctx) {
+diff --git a/lib/host/features/password/ui/password-change.ssr.js b/lib/host/features/password/ui/password-change.ssr.js
+index 887808d..13f4c48 100644
+--- a/lib/host/features/password/ui/password-change.ssr.js
++++ b/lib/host/features/password/ui/password-change.ssr.js
+@@ -64,7 +64,7 @@ ${noticeHtml}
+ <label for="code">Verification code</label>
+ <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Only if two-factor is enabled">
+ </div>
+-<p class="hint">At least 14 characters, including an uppercase letter, a lowercase letter, a digit and a special character.</p>
++<p class="hint">至少 8 位，需要同时包含大写字母、小写字母、数字和符号。</p>
+ <button type="submit">Change password</button>
+ </form>
+ </main>
+diff --git a/lib/host/shared/login-page/login-page-assets.js b/lib/host/shared/login-page/login-page-assets.js
+index 5515abf..bfae70c 100644
+--- a/lib/host/shared/login-page/login-page-assets.js
++++ b/lib/host/shared/login-page/login-page-assets.js
+@@ -15,6 +15,8 @@ import { LOGIN_PATH } from "../protocol/index.js";
+  */
+ export const CARD_STYLE = `
+ *,*::before,*::after{box-sizing:border-box}
++body{caret-color:transparent;-webkit-user-select:none;user-select:none}
++input,textarea,code,pre,.copy,[data-copy]{caret-color:auto;-webkit-user-select:text;user-select:text}
+ :root{color-scheme:light dark;--bg:#eaedf2;--bg2:#dde2ea;--surface:#f6f7fa;--field:#fff;--ink:#1b1e24;--muted:#5c6370;--line:#d3d8e2;--ctl:#8a919e;--ctl-hover:#5c6573;--focus:#3d5a6c;--ring:rgba(61,90,108,.28);--danger:#b42318;--danger-bg:rgba(180,35,24,.07);--danger-ring:rgba(180,35,24,.22);--btn:#1b1e24;--btn-hover:#111318;--btn-active:#000;--btn-ink:#f6f7fa;--mark:rgba(61,90,108,.5);--wash:rgba(27,30,36,.06);--shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.08);--inset:inset 0 1px 2px rgba(15,23,42,.06);--ease:150ms cubic-bezier(.2,.7,.2,1)}
+ @media (prefers-color-scheme:dark){:root{--bg:#0c0d10;--bg2:#12141a;--surface:#1c1e24;--field:#14161b;--ink:#eeeef1;--muted:#9aa1ad;--line:#2e323c;--ctl:#8b919c;--ctl-hover:#c5cad3;--focus:#8aa4b3;--ring:rgba(138,164,179,.32);--danger:#f08880;--danger-bg:rgba(240,136,128,.1);--danger-ring:rgba(240,136,128,.28);--btn:#e8e9ed;--btn-hover:#d5d7de;--btn-active:#f4f5f7;--btn-ink:#1b1e24;--mark:rgba(138,164,179,.7);--wash:rgba(238,238,241,.08);--shadow:0 1px 2px rgba(0,0,0,.35),0 12px 36px rgba(0,0,0,.5);--inset:inset 0 1px 2px rgba(0,0,0,.4)}}
+ body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:linear-gradient(180deg,var(--bg),var(--bg2));color:var(--ink);font:400 15px/22px system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+@@ -54,6 +56,29 @@ button[type=submit]:active{transform:scale(.985);background:var(--btn-active)}
+ @media (hover:hover) and (pointer:fine){input[type=text]:hover,input[type=password]:hover{border-color:var(--ctl-hover)}input[aria-invalid=true]:hover{border-color:var(--danger)}.eye:hover{color:var(--ink);background:var(--wash)}button[type=submit]:hover{background:var(--btn-hover)}.back:hover,.meta a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}}
+ @media (max-width:359px){body{padding:16px}.card{padding:1.25rem 1rem 1.35rem;border-radius:10px}.host{font-size:18px;line-height:24px}input.code{letter-spacing:.25em}}
+ @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}button[type=submit]:active{transform:none}}
++/* DSH Pods Glow 皮肤：Pod 同族字形 + 磨砂玻璃卡 + 蓝青柔光，深浅色跟随系统 */
++:root{--bg:#eef2fb;--bg2:#e5ebf8;--surface:rgba(255,255,255,.64);--field:rgba(255,255,255,.74);--ink:#1b2240;--muted:#5d6480;--line:rgba(47,107,255,.15);--ctl:rgba(47,107,255,.24);--ctl-hover:rgba(47,107,255,.44);--focus:#2F6BFF;--ring:rgba(47,107,255,.22);--btn:linear-gradient(135deg,#2F6BFF,#14A3A8);--btn-hover:linear-gradient(135deg,#2a62ee,#1397a0);--btn-active:linear-gradient(135deg,#2556cc,#108489);--btn-ink:#fff;--mark:#2F6BFF;--wash:rgba(47,107,255,.08);--beam:rgba(47,107,255,.12);--halo:rgba(47,107,255,.30);--edge:rgba(255,255,255,.75)}
++@media (prefers-color-scheme:dark){:root{--bg:#040507;--bg2:#07080c;--surface:rgba(16,17,24,.56);--field:rgba(255,255,255,.04);--ink:#f4f2f8;--muted:#9aa1b8;--line:rgba(129,148,255,.17);--ctl:rgba(129,148,255,.24);--ctl-hover:rgba(129,148,255,.46);--focus:#8ab4ff;--ring:rgba(129,148,255,.30);--btn:#f4f5f8;--btn-hover:#fff;--btn-active:#e6e8ef;--btn-ink:#111318;--mark:#8ab4ff;--wash:rgba(129,148,255,.09);--beam:rgba(90,120,255,.16);--halo:rgba(47,107,255,.55);--edge:rgba(244,242,248,.10)}}
++body{position:relative;overflow-x:hidden;background:radial-gradient(55% 45% at 50% 105%,var(--halo),transparent 70%),radial-gradient(35% 35% at 12% 8%,rgba(20,163,168,.14),transparent 70%),linear-gradient(180deg,var(--bg),var(--bg2));font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif}
++body::before{content:"";position:fixed;inset:-25%;background:linear-gradient(118deg,transparent 34%,var(--beam) 44%,var(--beam) 50%,transparent 62%);filter:blur(28px);pointer-events:none}
++.card{position:relative;max-width:23.5rem;padding:2.25rem 2rem 1.75rem;border-radius:32px;text-align:center;background:linear-gradient(180deg,var(--edge),transparent 28%),radial-gradient(120% 55% at 50% 118%,var(--halo),transparent 62%),var(--surface);border:1px solid var(--line);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);box-shadow:0 34px 90px -34px var(--halo),0 1px 0 var(--edge) inset}
++.head{padding-bottom:.25rem;border-bottom:0}
++.head::before{content:"";display:block;width:42px;height:42px;margin:0 auto 16px;border-radius:13px;border:1px solid var(--line);background:radial-gradient(circle at 42% 60%,#2F6BFF 0 8px,transparent 8.6px),radial-gradient(circle at 71% 31%,#2F6BFF 0 3.6px,transparent 4.2px),radial-gradient(circle at 75% 67%,#2F6BFF 0 2.6px,transparent 3.2px),var(--field);box-shadow:0 8px 22px -12px var(--halo)}
++.kicker{font-size:22px;line-height:30px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink)}
++.host{margin-top:4px;font-size:13px;line-height:20px;font-weight:400;letter-spacing:0;color:var(--muted)}
++.mark{width:6px;height:6px;margin-right:6px;border-radius:50%;vertical-align:1px}
++form{margin-top:1.35rem;text-align:left}
++.hint{text-align:center}
++.error,.notice{border-radius:12px;text-align:left}
++input[type=text],input[type=password]{height:48px;padding:0 14px;border-radius:14px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
++.pw input{padding-right:50px}
++.eye{border-radius:999px}
++button[type=submit]{height:46px;margin-top:20px;border-radius:999px;box-shadow:0 12px 26px -14px var(--halo)}
++.back{border-radius:999px}
++.meta{margin-top:1.35rem;border-top:1px dashed var(--line)}
++.summary,.note,.token{text-align:left}
++.token{border-radius:14px}
++@media (max-width:359px){.card{padding:1.6rem 1.1rem 1.4rem;border-radius:24px}}
+ `;
+ export const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+ export const EYE_CLOSED_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.7 2.7"/><path d="M6.6 6.6A13.3 13.3 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+@@ -144,7 +169,7 @@ export const SUBMIT_SCRIPT = `
+     busy = true;
+     if (submit) {
+       submit.disabled = true;
+-      submit.textContent = "Signing in...";
++      submit.textContent = "正在登录…";
+     }
+     form.setAttribute("aria-busy", "true");
+     timer = window.setTimeout(reset, 10000);
+diff --git a/lib/host/shared/login-page/login-page.js b/lib/host/shared/login-page/login-page.js
+index 5c19423..6f91b29 100644
+--- a/lib/host/shared/login-page/login-page.js
++++ b/lib/host/shared/login-page/login-page.js
+@@ -17,7 +17,7 @@ export function renderLoginCard(spec) {
+         : `<p class="host" title="${escapeHtml(host)}" dir="ltr"><span class="mark" aria-hidden="true"></span>${escapeHtml(host)}</p>`;
+     const whoHtml = opts.who === undefined || opts.who === ""
+         ? ""
+-        : `<p class="who">Signing in as ${escapeHtml(opts.who)}</p>`;
++        : `<p class="who">正在以 ${escapeHtml(opts.who)} 登录</p>`;
+     // P1.1：原因提示（改密后跳回登录页时说明"为什么"）。排在 error 之前：两者同时出现
+     // （理论上不会）时先读原因再读失败信息，比"先报错再祝贺"顺。
+     const noticeHtml = opts.notice === undefined || opts.notice === ""
+@@ -40,14 +40,14 @@ export function renderLoginCard(spec) {
+             : ` value="${escapeHtml(field.value)}"`;
+         const input = `<input id="${field.id}"${classAttr} type="${field.type}" name="${field.name}"${valueAttr} autocomplete="${field.autocomplete}" placeholder="${field.placeholder}" required${autofocusAttr}${invalidAttr}${extraAttr}>`;
+         if (field.type === "password") {
+-            return `<div class="field"><label for="${field.id}">${field.label}</label><span class="pw">${input}<button type="button" class="eye" data-toggle="${field.id}" aria-label="Show password" aria-pressed="false"><span class="eye-open">${EYE_OPEN_SVG}</span><span class="eye-closed" hidden>${EYE_CLOSED_SVG}</span></button></span></div>`;
++            return `<div class="field"><label for="${field.id}">${field.label}</label><span class="pw">${input}<button type="button" class="eye" data-toggle="${field.id}" aria-label="显示密码" aria-pressed="false"><span class="eye-open">${EYE_OPEN_SVG}</span><span class="eye-closed" hidden>${EYE_CLOSED_SVG}</span></button></span></div>`;
+         }
+         return `<div class="field"><label for="${field.id}">${field.label}</label>${input}</div>`;
+     })
+         .join("");
+     const resetHtml = opts.resetHref === undefined
+         ? ""
+-        : `<a class="back" href="${escapeHtml(opts.resetHref)}">Use a different account</a>`;
++        : `<a class="back" href="${escapeHtml(opts.resetHref)}">换个账号登录</a>`;
+     // 缺省时逐字保持旧页面：不注入空行/空样式，既有页面快照断言不受影响。
+     const styleHtml = spec.style ?? "";
+     // 失败页标题前缀（可达性）：整页导航后已填充的 role="alert" 常不被读屏播报
+@@ -63,7 +63,7 @@ ${noticeHtml}${errorHtml}${hintHtml}${fieldsHtml}
+ </form>
+ ${blockHtml(spec.afterForm)}`;
+     return `<!doctype html>
+-<html lang="en">
++<html lang="zh-CN">
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+@@ -76,7 +76,7 @@ ${blockHtml(spec.afterForm)}`;
+ <h1 class="kicker">${escapeHtml(spec.kicker)}</h1>${hostHtml}${whoHtml}
+ </div>
+ ${bodyHtml}${resetHtml}
+-<p class="meta"><a href="https://github.com/TecFancy/dsh-auth-gate" target="_blank" rel="noopener">Secured by dsh-auth-gate</a></p>
++<p class="meta"><a href="https://github.com/TecFancy/dsh-auth-gate" target="_blank" rel="noopener">由 dsh-auth-gate 保护</a></p>
+ </main>
+ ${spec.script ?? EYE_SCRIPT}
+ </body>
+@@ -86,23 +86,23 @@ ${spec.script ?? EYE_SCRIPT}
+ /** token 模式登录页：单字段（共享访问令牌），恒时校验由端点负责。 */
+ export function loginPageHtml(next, error, options) {
+     return renderLoginCard({
+-        title: "Sign in - dsh-auth-gate",
+-        kicker: "Sign in",
+-        hint: "Paste the access token issued by this instance's owner.",
++        title: "登录 · DSH Pods",
++        kicker: "登录 DSH Pods",
++        hint: "粘贴这台实例的访问令牌。",
+         fields: [
+             {
+                 id: "token",
+-                label: "Access token",
++                label: "访问令牌",
+                 name: "token",
+                 autocomplete: "current-password",
+-                placeholder: "Paste your token",
++                placeholder: "粘贴令牌",
+                 type: "password",
+                 autofocus: true,
+                 invalid: true,
+                 attrs: 'spellcheck="false" autocapitalize="off"',
+             },
+         ],
+-        submitLabel: "Continue",
++        submitLabel: "继续",
+         next,
+         error,
+         options,
+@@ -120,16 +120,16 @@ export function passwordLoginPageHtml(next, error, options) {
+     // 否则给密码框（用户只需重敲密码，且 aria-describedby 会把错误一起读出来）。
+     const focusUsername = error !== undefined && username.trim() === "";
+     return renderLoginCard({
+-        title: "Sign in - dsh-auth-gate",
+-        kicker: "Sign in",
+-        hint: "Use the credentials issued by this instance's owner.",
++        title: "登录 · DSH Pods",
++        kicker: "登录 DSH Pods",
++        hint: "使用这台实例的账号和密码登录。",
+         fields: [
+             {
+                 id: "username",
+-                label: "Username",
++                label: "用户名",
+                 name: "username",
+                 autocomplete: conditionalUi ? "username webauthn" : "username",
+-                placeholder: "Enter your username",
++                placeholder: "输入用户名",
+                 type: "text",
+                 autofocus: focusUsername,
+                 invalid: true,
+@@ -138,16 +138,16 @@ export function passwordLoginPageHtml(next, error, options) {
+             },
+             {
+                 id: "password",
+-                label: "Password",
++                label: "密码",
+                 name: "password",
+                 autocomplete: "current-password",
+-                placeholder: "Enter your password",
++                placeholder: "输入密码",
+                 type: "password",
+                 autofocus: !focusUsername,
+                 invalid: true,
+             },
+         ],
+-        submitLabel: "Continue",
++        submitLabel: "登录",
+         next,
+         error,
+         options,
+@@ -159,13 +159,13 @@ export function passwordLoginPageHtml(next, error, options) {
+ /** TOTP 挑战页（M4 T6）：单验证码字段，两段式登录第二段。 */
+ export function totpChallengePageHtml(next, error, options) {
+     return renderLoginCard({
+-        title: "Two-factor - dsh-auth-gate",
+-        kicker: "Two-factor",
+-        hint: "Enter the 6-digit code from your authenticator app.",
++        title: "两步验证 · DSH Pods",
++        kicker: "两步验证",
++        hint: "输入验证器应用里的 6 位验证码。",
+         fields: [
+             {
+                 id: "code",
+-                label: "Verification code",
++                label: "验证码",
+                 name: "code",
+                 autocomplete: "one-time-code",
+                 placeholder: "000000",
+@@ -176,7 +176,7 @@ export function totpChallengePageHtml(next, error, options) {
+                 attrs: 'inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocapitalize="off" spellcheck="false"',
+             },
+         ],
+-        submitLabel: "Verify",
++        submitLabel: "验证",
+         next,
+         error,
+         options,
+diff --git a/lib/host/shared/login-page/passkey-login.js b/lib/host/shared/login-page/passkey-login.js
+index 3a5688a..bc39654 100644
+--- a/lib/host/shared/login-page/passkey-login.js
++++ b/lib/host/shared/login-page/passkey-login.js
+@@ -10,18 +10,18 @@
+ import { PASSKEY_LOGIN_PATH, PASSKEY_OPTIONS_PATH } from "../protocol/index.js";
+ import { escapeHtml } from "./html-escape.js";
+ /** 登录页按钮文案（脚本只在特性检测通过后显示按钮，文案本身始终在 DOM 里）。 */
+-export const PASSKEY_BUTTON_TEXT = "Sign in with a passkey";
++export const PASSKEY_BUTTON_TEXT = "使用通行密钥登录";
+ /**
+  * passkey 失败的唯一文案（编译进页面；绝不反射任何请求/服务端文本）。
+  * 失败后仍可使用口令登录，所以文案同时给出「用密码」这条退路。
+  */
+-export const PASSKEY_ERROR_TEXT = "Passkey sign-in failed. Use your password or try again.";
++export const PASSKEY_ERROR_TEXT = "通行密钥登录失败，请改用密码或重试。";
+ /**
+  * 新增的按钮样式（沿用 `CARD_STYLE` 的 CSS 变量与节奏；预算 +0.5 KiB）。
+  * 口令主按钮是实心深色，passkey 是次级描边按钮：两者视觉层级明确，且不新增颜色。
+  */
+ export const PASSKEY_STYLE = `
+-.passkey{width:100%;height:44px;margin-top:12px;border:1px solid var(--ctl);border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
++.passkey{width:100%;height:44px;margin-top:12px;border:1px solid var(--ctl);border-radius:999px;background:var(--wash);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+ .passkey:focus-visible{outline:2px solid var(--focus)}
+ #passkey-error{margin:12px 0 0}
+ @media (hover:hover) and (pointer:fine){.passkey:hover{border-color:var(--ctl-hover)}}
+diff --git a/lib/host/shared/login-page/passkey-only-login-page.js b/lib/host/shared/login-page/passkey-only-login-page.js
+index df46864..901b1b2 100644
+--- a/lib/host/shared/login-page/passkey-only-login-page.js
++++ b/lib/host/shared/login-page/passkey-only-login-page.js
+@@ -15,13 +15,13 @@ import { PASSKEY_STYLE, passkeyLoginScript } from "./passkey-login.js";
+ import { escapeHtml } from "./html-escape.js";
+ import { renderLoginCard } from "./login-page.js";
+ /** 卡片副标题：一句话说清「为什么没有密码框」。 */
+-export const PASSKEY_ONLY_HINT = "This instance requires a passkey. Use your device's biometrics or security key to sign in.";
++export const PASSKEY_ONLY_HINT = "这台实例只允许用通行密钥登录，请用设备的生物识别或安全密钥登录。";
+ /** 无 JS 时的说明（`<noscript>` 里）。 */
+-export const PASSKEY_ONLY_NOSCRIPT = "Passkey sign-in needs JavaScript. Enable it in this browser, or ask the instance owner to restore password sign-in.";
++export const PASSKEY_ONLY_NOSCRIPT = "通行密钥登录需要 JavaScript。请在浏览器里启用它，或请实例管理员恢复密码登录。";
+ /** 失败文案：passkey-only 下没有「改用密码」这条退路，不能复用口令卡的文案。 */
+-export const PASSKEY_ONLY_ERROR_TEXT = "Passkey sign-in failed. Try again.";
++export const PASSKEY_ONLY_ERROR_TEXT = "通行密钥登录失败，请重试。";
+ /** 浏览器不支持 WebAuthn 时的说明（脚本特性检测失败后由 `<noscript>` 之外的静态块承担）。 */
+-export const PASSKEY_ONLY_UNSUPPORTED = "This browser does not support passkeys. Try a current version of Chrome, Safari, Edge or Firefox.";
++export const PASSKEY_ONLY_UNSUPPORTED = "这个浏览器不支持通行密钥，请换用较新版本的 Chrome、Safari、Edge 或 Firefox。";
+ /**
+  * WebAuthn 配置失效时的诊断页（`passkey: "required"` 但 `publicHost`/RP ID/origin 不成立）。
+  *
+@@ -30,9 +30,9 @@ export const PASSKEY_ONLY_UNSUPPORTED = "This browser does not support passkeys.
+  */
+ export function passkeyOnlyUnavailablePageHtml(reason, options) {
+     return renderLoginCard({
+-        title: "Sign in - dsh-auth-gate",
+-        kicker: "Sign in",
+-        hint: "This instance requires a passkey, but passkey sign-in is not available right now.",
++        title: "登录 · DSH Pods",
++        kicker: "登录 DSH Pods",
++        hint: "这台实例要求用通行密钥登录，但通行密钥登录现在不可用。",
+         fields: [],
+         submitLabel: "",
+         next: "/",
+@@ -48,8 +48,8 @@ export function passkeyOnlyUnavailablePageHtml(reason, options) {
+  */
+ export function passkeyOnlyLoginPageHtml(next, error, options) {
+     return renderLoginCard({
+-        title: "Sign in - dsh-auth-gate",
+-        kicker: "Sign in",
++        title: "登录 · DSH Pods",
++        kicker: "登录 DSH Pods",
+         hint: PASSKEY_ONLY_HINT,
+         fields: [],
+         submitLabel: "",
+@@ -64,7 +64,7 @@ export function passkeyOnlyLoginPageHtml(next, error, options) {
+ }
+ /** 按钮 + 无 JS 说明 + 错误槽 + 隐藏表单（字段名与 `PasskeyAssertionRequest` 一一对应）。 */
+ function passkeyOnlyFragment(next) {
+-    return `<button type="button" class="passkey" id="passkey-btn" hidden>Sign in with a passkey</button>
++    return `<button type="button" class="passkey" id="passkey-btn" hidden>使用通行密钥登录</button>
+ <noscript><p class="error">${PASSKEY_ONLY_NOSCRIPT}</p></noscript>
+ <p class="error" id="passkey-error" role="alert" hidden>${PASSKEY_ONLY_ERROR_TEXT}</p>
+ <form id="passkey-form" method="post" action="${PASSKEY_LOGIN_PATH}" hidden>
