@@ -99,7 +99,11 @@ if [[ "$AUTH" == 1 ]]; then
 	service="dsh-$PROFILE.service"
 	restart=0
 	# dsh hot-loads plugins into a running instance and can half-load the gate, locking everyone out: install with dsh stopped
-	if systemctl --user is-active --quiet "$service" 2>/dev/null; then restart=1; run systemctl --user stop "$service"; fi
+	if systemctl --user is-active --quiet "$service" 2>/dev/null; then
+		restart=1
+		run systemctl --user stop "$service"
+		[[ $DRY_RUN -eq 1 ]] || trap 'systemctl --user start "$service"' EXIT
+	fi
 	run mkdir -p "$profile_dir/patches"
 	run cp "$REPO_DIR/deploy/dsh-auth-gate/patches/dsh-auth-gate@0.23.1.patch" "$profile_dir/patches/"
 	if grep -qs "dsh-auth-gate@0.23.1:" "$profile_dir/pnpm-workspace.yaml"; then
@@ -123,7 +127,7 @@ if [[ "$AUTH" == 1 ]]; then
 	else
 		append "$profile_dir/cordis.patch.yml" "- id: dsh-auth-gate" "  name: dsh-auth-gate" "  config:" "    mode: password" "    telemetry: false" "    cookieSecure: $AUTH_COOKIE_SECURE"
 	fi
-	[[ $restart -eq 0 ]] || run systemctl --user start "$service"
+	if [[ $restart -eq 1 ]]; then trap - EXIT; run systemctl --user start "$service"; fi
 	echo "  login: open the dsh URL and create the admin account in the first-run page (password: 8+ chars, upper, lower, digit, symbol)."
 fi
 if [[ "$EMAIL" == 1 ]]; then
