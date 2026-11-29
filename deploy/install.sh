@@ -6,6 +6,7 @@
 #   bash deploy/install.sh                      # asks for each optional part
 #   bash deploy/install.sh --yes --with-email   # no questions; optional parts off unless named
 #   bash deploy/install.sh --dry-run ...        # print what would run, change nothing
+#   --with-auth --auth-http                     # login over plain http (no Secure cookie)
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,15 +15,18 @@ WORK_DIR="$HOME/work"
 PLUGIN_DIR="${POD_PLUGIN_DIR:-$HOME/plugins}"
 AGY_DIR="${POD_AGY_DIR:-$HOME/agy}"
 DSH_BIN="${DSH_BIN:-dsh}"
+DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
+AUTH_COOKIE_SECURE=true
 MODULES=(inbox todo ops surf radar)
 AUTH="" EMAIL="" AGY="" ASSUME_YES=0 DRY_RUN=0
 
-usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--profile) PROFILE="$2"; shift ;;
 		--with-auth) AUTH=1 ;; --no-auth) AUTH=0 ;;
+		--auth-http) AUTH_COOKIE_SECURE=false ;;
 		--with-email) EMAIL=1 ;; --no-email) EMAIL=0 ;;
 		--with-agy) AGY=1 ;; --no-agy) AGY=0 ;;
 		-y|--yes) ASSUME_YES=1 ;;
@@ -36,6 +40,16 @@ done
 run() {
 	echo "+ $*"
 	[[ $DRY_RUN -eq 1 ]] || "$@"
+}
+
+append() { # append <file> <line>...
+	local file="$1"; shift
+	printf '+ append to %s:\n' "$file"; printf '    %s\n' "$@"
+	[[ $DRY_RUN -eq 1 ]] || printf '%s\n' "$@" >> "$file"
+}
+
+seed_once() { # seed_once <src> <dest>: keep a file that is already there
+	if [[ -e "$2" ]]; then echo "= keep $2"; else run mkdir -p "$(dirname "$2")"; run cp "$1" "$2"; fi
 }
 
 ask() { # ask <var> <question>; empty answer = no
@@ -75,10 +89,34 @@ for module in "${MODULES[@]}"; do
 	fi
 done
 
-# 3. Optional parts
+# 3. Pod's rules (reply format, red lines) and the full charter
+seed_once "$REPO_DIR/deploy/dsh/AGENTS.md" "$DSH_HOME_DIR/AGENTS.md"
+seed_once "$REPO_DIR/deploy/dsh/charter.md" "$WORK_DIR/docs/charter.md"
+
+# 4. Optional parts
 if [[ "$AUTH" == 1 ]]; then
+	profile_dir="$DSH_HOME_DIR/profiles/$PROFILE"
+	service="dsh-$PROFILE.service"
+	restart=0
+	# dsh hot-loads plugins into a running instance and can half-load the gate, locking everyone out: install with dsh stopped
+	if systemctl --user is-active --quiet "$service" 2>/dev/null; then restart=1; run systemctl --user stop "$service"; fi
+	run mkdir -p "$profile_dir/patches"
+	run cp "$REPO_DIR/deploy/dsh-auth-gate/patches/dsh-auth-gate@0.23.1.patch" "$profile_dir/patches/"
+	if grep -qs "dsh-auth-gate@0.23.1:" "$profile_dir/pnpm-workspace.yaml"; then
+		echo "= keep login page patch"
+	elif grep -qs "^patchedDependencies:" "$profile_dir/pnpm-workspace.yaml"; then
+		echo "! add 'dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch' under patchedDependencies in $profile_dir/pnpm-workspace.yaml" >&2
+	else
+		append "$profile_dir/pnpm-workspace.yaml" "patchedDependencies:" "  dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch"
+	fi
 	run "$DSH_BIN" plugin --profile "$PROFILE" add "dsh-auth-gate@0.23.1"
-	echo "  login: open the dsh URL once and create the admin account in the setup page."
+	if grep -qs "id: dsh-auth-gate" "$profile_dir/cordis.patch.yml"; then
+		echo "= keep dsh-auth-gate config"
+	else
+		append "$profile_dir/cordis.patch.yml" "- id: dsh-auth-gate" "  name: dsh-auth-gate" "  config:" "    mode: password" "    telemetry: false" "    cookieSecure: $AUTH_COOKIE_SECURE"
+	fi
+	[[ $restart -eq 0 ]] || run systemctl --user start "$service"
+	echo "  login: open the dsh URL and create the admin account in the first-run page (password: 8+ chars, upper, lower, digit, symbol)."
 fi
 if [[ "$EMAIL" == 1 ]]; then
 	run "$DSH_BIN" plugin --profile "$PROFILE" add "dsh-email"

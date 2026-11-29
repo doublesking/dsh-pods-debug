@@ -13,11 +13,15 @@ test("default install: UI plugin and five modules only, optional parts off", () 
 	for (const m of ["inbox", "todo", "ops", "surf", "radar"]) assert.match(out, new RegExp(`mkdir -p /home/u/work/modules/${m}\\n`));
 	assert.doesNotMatch(out, /modules\/nas|muse-nudge|dsh-auth-gate|dsh-email|\/agy/);
 	assert.match(out, /login=0 email=0 agy=0/);
+	assert.match(out, /cp \S+\/deploy\/dsh\/AGENTS\.md \/home\/u\/\.dsh\/AGENTS\.md/);
 });
 
 test("optional login, email and AGY are installed only when chosen", () => {
 	const out = run("--yes", "--with-auth", "--with-email", "--with-agy", "--profile", "p2");
 	assert.match(out, /--profile p2 add dsh-auth-gate@0\.23\.1/);
+	assert.match(out, /telemetry: false\n\s+cookieSecure: true/);
+	assert.match(out, /dsh-auth-gate@0\.23\.1: patches\/dsh-auth-gate@0\.23\.1\.patch/);
+	assert.match(run("--yes", "--with-auth", "--auth-http"), /cookieSecure: false/);
 	assert.match(out, /--profile p2 add dsh-email/);
 	assert.match(out, /cp -R .*pod-gemini\/\. \/home\/u\/agy\//);
 	assert.match(out, /login=1 email=1 agy=1/);
