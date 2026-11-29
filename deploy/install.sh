@@ -54,11 +54,12 @@ append() { # append <file> <line>...
 }
 
 patch_list() { # patch_list <file>: true when entries can be appended; dsh's empty `[]` becomes an empty list
-	if grep -qsxE '[[:space:]]*\[\][[:space:]]*' "$1"; then
+	if [[ "$(grep -vsE '^[[:space:]]*(#|$)' "$1")" =~ ^\[\][[:space:]]*$ ]]; then
 		echo "+ drop the empty list [] from $1"
-		[[ $DRY_RUN -eq 1 ]] || { grep -vxE '[[:space:]]*\[\][[:space:]]*' "$1" > "$1.new" || true; mv "$1.new" "$1"; }
+		[[ $DRY_RUN -eq 1 ]] && return
+		{ grep -vxE '\[\][[:space:]]*' "$1" > "$1.new" || true; mv "$1.new" "$1"; }
 	fi
-	! grep -vsxE '[[:space:]]*\[\][[:space:]]*' "$1" | grep -qE '^[^#[:space:]-]'
+	! grep -qsE '^[^#[:space:]-]' "$1"
 }
 
 seed_once() { # seed_once <src> <dest>: keep a file that is already there

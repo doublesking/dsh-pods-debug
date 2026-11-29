@@ -34,3 +34,16 @@ test("optional login, email and AGY are installed only when chosen", () => {
 test("non-interactive stdin never blocks on questions", () => {
 	assert.match(run(), /login=0 email=0 agy=0/);
 });
+
+test("only a top-level [] counts as dsh's empty patch list", async () => {
+	const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+	const { tmpdir } = await import("node:os");
+	const home = mkdtempSync(join(tmpdir(), "pod-install-"));
+	const patch = join(home, ".dsh/profiles/web/cordis.patch.yml");
+	mkdirSync(dirname(patch), { recursive: true });
+	const dry = () => execFileSync("bash", [script, "--dry-run", "--yes"], { encoding: "utf8", env: { ...process.env, HOME: home, DSH_PROFILE: "web" }, stdio: ["ignore", "pipe", "pipe"] });
+	writeFileSync(patch, "- id: dsh-pod-ui\n  config:\n    modules:\n      []\n");
+	assert.doesNotMatch(dry(), /drop the empty list/);
+	writeFileSync(patch, "[]");
+	assert.match(dry(), /drop the empty list[\s\S]*- id: agent-instructions/);
+});
