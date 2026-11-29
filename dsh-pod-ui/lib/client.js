@@ -2039,9 +2039,9 @@ div:has(> [data-schedule-reminder-entry]), [data-slot="conversation.session.head
 	color: var(--dsw-alias-label-primary, #15181f); font-size: 14px; line-height: 1.55;
 	animation: cc-guide-in .32s cubic-bezier(.2, .8, .2, 1);
 }
-.cc-guide-mascot { display: block; margin-bottom: -4px; filter: drop-shadow(0 14px 18px rgba(31, 42, 89, .22)); }
+.cc-guide-mascot { flex: none; display: block; margin-bottom: -4px; filter: drop-shadow(0 14px 18px rgba(31, 42, 89, .22)); }
 .cc-guide-body {
-	width: 100%; box-sizing: border-box; padding: 16px 20px 14px; text-align: center;
+	width: 100%; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 16px 20px 14px; text-align: center;
 	border-radius: 20px; border: 1px solid rgba(47, 107, 255, .18);
 	background: linear-gradient(135deg, rgba(47, 107, 255, .07), rgba(20, 163, 168, .05)), rgba(255, 255, 255, .82);
 	backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
@@ -5540,8 +5540,11 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				notifyPending();
 			};
 			const width = Math.min(rect.width, 560);
-			return h("section", { className: "cc-guide", role: "dialog", "aria-label": `${name} 新手引导`, style: { left: rect.left, bottom: window.innerHeight - rect.top + 10, width } },
-				h("span", { className: "cc-guide-mascot", "aria-hidden": true }, h(Mascot, { state: "idle", height: GUIDE_MASCOT_PX })),
+			// 矮窗口里先收起吉祥物，再让正文滚动，不把卡片顶出屏幕
+			const room = Math.max(rect.top - 18, 120);
+			const showMascot = room >= GUIDE_MASCOT_PX + 200;
+			return h("section", { className: "cc-guide", role: "dialog", "aria-label": `${name} 新手引导`, style: { left: rect.left, bottom: window.innerHeight - rect.top + 10, width, maxHeight: room } },
+				showMascot && h("span", { className: "cc-guide-mascot", "aria-hidden": true }, h(Mascot, { state: "idle", height: GUIDE_MASCOT_PX })),
 				h("div", { className: "cc-guide-body" },
 					h("div", { className: "cc-guide-title" }, h("b", null, name), ` · 新手引导：${guide.title}`),
 					h("p", { className: "cc-guide-say" }, guide.say),
