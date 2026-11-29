@@ -72,7 +72,7 @@ for module in "${MODULES[@]}"; do
 		echo "= keep $WORK_DIR/modules/$module"
 	else
 		run mkdir -p "$WORK_DIR/modules/$module"
-		run cp -R "$REPO_DIR/modules/$module/." "$WORK_DIR/modules/$module/"
+		run cp -Rn "$REPO_DIR/modules/$module/." "$WORK_DIR/modules/$module/"
 	fi
 done
 
