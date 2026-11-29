@@ -5509,10 +5509,16 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				selection?.selectAllChildren(input);
 				if (hasDraft) selection?.collapseToEnd();
 				const insert = hasDraft ? ` ${text}` : text;
-				if (!document.execCommand("insertText", false, insert)) {
+				// 走粘贴：逐字输入会触发 Lexical 的 Markdown 快捷键，`email_*`、`mcp__aihot__` 这类下划线会把整段吃掉
+				const data = new DataTransfer();
+				data.setData("text/plain", insert);
+				const pasted = !input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+				if (!pasted && !document.execCommand("insertText", false, insert)) {
 					input.textContent = hasDraft ? `${input.textContent}${insert}` : text;
 					input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: insert }));
 				}
+				// 没填进去就别把引导标成完成
+				return (input.textContent ?? "").includes(text.slice(0, 12));
 			}
 			return true;
 		}
