@@ -4129,6 +4129,17 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 
 		/** 把引导话术接在这张卡片输入框已有草稿后面（textarea 或 contenteditable 都认），由你决定发不发。 */
 		const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+		// 等浏览器把选区变化通知给 Lexical（selectionchange 是异步任务，一帧不一定够），最多等 150ms
+		const selectionSettled = (change) => new Promise((resolve) => {
+			const done = () => {
+				document.removeEventListener("selectionchange", done);
+				clearTimeout(timer);
+				setTimeout(resolve, 0);
+			};
+			const timer = setTimeout(done, 150);
+			document.addEventListener("selectionchange", done);
+			change();
+		});
 		async function fillComposer(card, text) {
 			const input = card?.querySelector("[data-composer-input]");
 			if (input == null) return false;
@@ -4144,11 +4155,13 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			} else {
 				// Lexical 只认光标处插入的不含换行的文字：有草稿就把话术接在末尾，草稿原样不动
 				const hasDraft = (input.textContent ?? "").trim() !== "";
-				const selection = window.getSelection();
-				selection?.selectAllChildren(input);
-				if (hasDraft) selection?.collapseToEnd();
-				// 等 Lexical 从 selectionchange 同步到光标在末尾，粘贴才不会盖掉之前选中的草稿
-				await nextFrame();
+				// 先让聚焦时恢复的旧选区落定，再把光标放到末尾并等 Lexical 同步，粘贴才不会盖掉之前选中的草稿
+				await selectionSettled(() => {});
+				await selectionSettled(() => {
+					const selection = window.getSelection();
+					selection?.selectAllChildren(input);
+					if (hasDraft) selection?.collapseToEnd();
+				});
 				const insert = hasDraft ? ` ${text}` : text;
 				// 走粘贴：逐字输入会触发 Lexical 的 Markdown 快捷键，`email_*`、`mcp__aihot__` 这类下划线会把整段吃掉
 				const data = new DataTransfer();
