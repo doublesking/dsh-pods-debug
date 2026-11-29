@@ -1678,7 +1678,7 @@ function ensurableDirs(resolved) {
 		function beginPending(target, byId) {
 			// 空白会话不算「已有」：dsh 开新会话时会复用工作区里现成的空白草稿，它也该被认领
 			const known = Object.keys(byId ?? {}).filter((id) => byId[id]?.blank !== true);
-			pendingBind = { ...target, known: new Set(known), sawDraft: false, since: Date.now() };
+			pendingBind = { ...target, known: new Set(known), from: mainViewSessionId(byId ?? {}), sawDraft: false, since: Date.now() };
 			document.documentElement.style.setProperty("--cc-ask", JSON.stringify(`向 ${target.name} 提问`));
 			notifyPending();
 		}
@@ -1740,6 +1740,8 @@ function ensurableDirs(resolved) {
 				// （以前点模块时恰逢摘要不全、又切去 Ops，Ops 会话被当成新会话改名成了 Inbox）
 				const cwd = typeof byId[current]?.cwd === "string" ? byId[current].cwd.replace(/\/+$/, "") : "";
 				const foreign = pinnedSessions.has(current) || (pending.dir != null && cwd !== "" && cwd !== pending.dir);
+				// 刚点完、主视图还停在点之前那个别处的会话：新会话还没切过来，先等
+				if (foreign && !pending.sawDraft && current === pending.from) return;
 				if (pending.known.has(current) || foreign) {
 					// 进过新会话又回到了已有会话：这次不建了
 					if (pending.sawDraft || foreign) endPending();
