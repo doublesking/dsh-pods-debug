@@ -10,7 +10,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROFILE="${DSH_PROFILE:-web}"
-WORK_DIR="${POD_WORK_DIR:-$HOME/work}"
+WORK_DIR="$HOME/work"
 PLUGIN_DIR="${POD_PLUGIN_DIR:-$HOME/plugins}"
 AGY_DIR="${POD_AGY_DIR:-$HOME/agy}"
 DSH_BIN="${DSH_BIN:-dsh}"
@@ -22,7 +22,6 @@ usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; }
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--profile) PROFILE="$2"; shift ;;
-		--work-dir) WORK_DIR="$2"; shift ;;
 		--with-auth) AUTH=1 ;; --no-auth) AUTH=0 ;;
 		--with-email) EMAIL=1 ;; --no-email) EMAIL=0 ;;
 		--with-agy) AGY=1 ;; --no-agy) AGY=0 ;;
