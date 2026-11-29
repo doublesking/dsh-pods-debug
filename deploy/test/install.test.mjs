@@ -22,6 +22,8 @@ test("optional login, email and AGY are installed only when chosen", () => {
 	assert.match(out, /telemetry: false\n\s+cookieSecure: true/);
 	assert.match(out, /dsh-auth-gate@0\.23\.1: patches\/dsh-auth-gate@0\.23\.1\.patch/);
 	assert.match(run("--yes", "--with-auth", "--auth-http"), /cookieSecure: false/);
+	assert.match(run("--yes", "--with-auth", "--auth-origin", "http://10.0.0.1:3083"), /cookieSecure: true\n\s+publicHost: "http:\/\/10\.0\.0\.1:3083"/);
+	assert.doesNotMatch(out, /publicHost/);
 	assert.match(out, /--profile p2 add dsh-email/);
 	assert.match(out, /cp -R .*pod-gemini\/\. \/home\/u\/agy\//);
 	assert.match(out, /login=1 email=1 agy=1/);

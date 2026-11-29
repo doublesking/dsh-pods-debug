@@ -207,7 +207,7 @@ git clone https://github.com/doublesking/dsh-pods-debug.git && cd dsh-pods-debug
 bash deploy/install.sh --profile <profile>
 ```
 
-脚本装 `dsh-pod-ui` 和五个默认模块（Inbox、Todo、Ops、Surf、Radar），并逐项询问三个可选部件：登录插件 `dsh-auth-gate`、邮件插件 `dsh-email`、AGY（Gemini 外援）。不想被问可以用 `--yes` 加 `--with-auth` / `--with-email` / `--with-agy` 点名；`--dry-run` 只打印要执行的命令。第一次进入每个模块时，吉祥物会给出新手引导（Inbox 连邮箱、Surf 装浏览器、Radar 配 AI HOT MCP 等）。
+脚本装 `dsh-pod-ui` 和五个默认模块（Inbox、Todo、Ops、Surf、Radar），并逐项询问三个可选部件：登录插件 `dsh-auth-gate`、邮件插件 `dsh-email`、AGY（Gemini 外援）。不想被问可以用 `--yes` 加 `--with-auth` / `--with-email` / `--with-agy` 点名；`--dry-run` 只打印要执行的命令。登录插件按补丁版（中文登录页、关闭统计）安装，装时先停 dsh；用纯 http 访问时加 `--auth-http`，并用 `--auth-origin http://地址:端口` 写上浏览器打开 dsh 的地址，否则首次设置会报 untrusted origin。第一次进入每个模块时，吉祥物会给出新手引导（Inbox 连邮箱、Surf 装浏览器、Radar 配 AI HOT MCP 等）。
 
 可选配置写在 profile `cordis.patch.yml` 的 `dsh-pod-ui` 行的 `config` 下，见 [dsh-pod-ui/README.md](dsh-pod-ui/README.md#配置)。正在运行的实例上 `dsh plugin add` 会立刻热加载。
 

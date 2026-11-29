@@ -7,6 +7,7 @@
 #   bash deploy/install.sh --yes --with-email   # no questions; optional parts off unless named
 #   bash deploy/install.sh --dry-run ...        # print what would run, change nothing
 #   --with-auth --auth-http                     # login over plain http (no Secure cookie)
+#   --with-auth --auth-origin http://host:port  # origin users open dsh at (login form check)
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,16 +18,18 @@ AGY_DIR="${POD_AGY_DIR:-$HOME/agy}"
 DSH_BIN="${DSH_BIN:-dsh}"
 DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
 AUTH_COOKIE_SECURE=true
+AUTH_ORIGIN=""
 MODULES=(inbox todo ops surf radar)
 AUTH="" EMAIL="" AGY="" ASSUME_YES=0 DRY_RUN=0
 
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--profile) PROFILE="$2"; shift ;;
 		--with-auth) AUTH=1 ;; --no-auth) AUTH=0 ;;
 		--auth-http) AUTH_COOKIE_SECURE=false ;;
+		--auth-origin) AUTH_ORIGIN="$2"; shift ;;
 		--with-email) EMAIL=1 ;; --no-email) EMAIL=0 ;;
 		--with-agy) AGY=1 ;; --no-agy) AGY=0 ;;
 		-y|--yes) ASSUME_YES=1 ;;
@@ -125,7 +128,8 @@ if [[ "$AUTH" == 1 ]]; then
 	elif grep -qsE '^[^#[:space:]-]' "$profile_dir/cordis.patch.yml"; then
 		echo "! $profile_dir/cordis.patch.yml is a mapping, not a patch list: add the dsh-auth-gate settings from deploy/dsh-auth-gate/cordis.patch.snippet.yml by hand (cookieSecure: $AUTH_COOKIE_SECURE)" >&2
 	else
-		append "$profile_dir/cordis.patch.yml" "- id: dsh-auth-gate" "  name: dsh-auth-gate" "  config:" "    mode: password" "    telemetry: false" "    cookieSecure: $AUTH_COOKIE_SECURE"
+		append "$profile_dir/cordis.patch.yml" "- id: dsh-auth-gate" "  name: dsh-auth-gate" "  config:" "    mode: password" "    telemetry: false" "    cookieSecure: $AUTH_COOKIE_SECURE" \
+			${AUTH_ORIGIN:+"    publicHost: \"$AUTH_ORIGIN\""}
 	fi
 	if [[ $restart -eq 1 ]]; then trap - EXIT; run systemctl --user start "$service"; fi
 	echo "  login: open the dsh URL and create the admin account in the first-run page (password: 8+ chars, upper, lower, digit, symbol)."
