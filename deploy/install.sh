@@ -17,7 +17,7 @@ PLUGIN_DIR="${POD_PLUGIN_DIR:-$HOME/plugins}"
 AGY_DIR="${POD_AGY_DIR:-$HOME/agy}"
 DSH_BIN="${DSH_BIN:-dsh}"
 DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
-AUTH_COOKIE_SECURE=true
+AUTH_COOKIE_SECURE=""
 AUTH_ORIGIN=""
 MODULES=(inbox todo ops surf radar)
 AUTH="" EMAIL="" AGY="" ASSUME_YES=0 DRY_RUN=0
@@ -132,12 +132,14 @@ if [[ "$AUTH" == 1 ]]; then
 	fi
 	run "$DSH_BIN" plugin --profile "$PROFILE" add "dsh-auth-gate@0.23.1"
 	if grep -qs "id: dsh-auth-gate" "$profile_dir/cordis.patch.yml"; then
-		echo "= keep dsh-auth-gate config, cookieSecure: $AUTH_COOKIE_SECURE"
-		run sed -i "/id: dsh-auth-gate/,/^- /s/cookieSecure: .*/cookieSecure: $AUTH_COOKIE_SECURE/" "$profile_dir/cordis.patch.yml"
+		echo "= keep dsh-auth-gate config"
+		if [[ -n "$AUTH_COOKIE_SECURE" ]]; then
+			run sed -i "/id: dsh-auth-gate/,/^- /s/cookieSecure: .*/cookieSecure: $AUTH_COOKIE_SECURE/" "$profile_dir/cordis.patch.yml"
+		fi
 	elif grep -qsE '^[^#[:space:]-]' "$profile_dir/cordis.patch.yml"; then
-		echo "! $profile_dir/cordis.patch.yml is a mapping, not a patch list: add the dsh-auth-gate settings from deploy/dsh-auth-gate/cordis.patch.snippet.yml by hand (cookieSecure: $AUTH_COOKIE_SECURE)" >&2
+		echo "! $profile_dir/cordis.patch.yml is a mapping, not a patch list: add the dsh-auth-gate settings from deploy/dsh-auth-gate/cordis.patch.snippet.yml by hand (cookieSecure: ${AUTH_COOKIE_SECURE:-true})" >&2
 	else
-		append "$profile_dir/cordis.patch.yml" "- id: dsh-auth-gate" "  name: dsh-auth-gate" "  config:" "    mode: password" "    telemetry: false" "    cookieSecure: $AUTH_COOKIE_SECURE" \
+		append "$profile_dir/cordis.patch.yml" "- id: dsh-auth-gate" "  name: dsh-auth-gate" "  config:" "    mode: password" "    telemetry: false" "    cookieSecure: ${AUTH_COOKIE_SECURE:-true}" \
 			${AUTH_ORIGIN:+"    publicHost: \"$AUTH_ORIGIN\""}
 	fi
 	if [[ $restart -eq 1 ]]; then trap - EXIT; run systemctl --user start "$service"; fi
