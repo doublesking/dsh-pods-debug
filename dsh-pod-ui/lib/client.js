@@ -5464,18 +5464,23 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			return MODULE_CATALOG.some((entry) => entry.name === name) ? name : null;
 		}
 
-		/** 把引导话术填进这张卡片的输入框（textarea 或 contenteditable 都认），由你决定发不发。 */
+		/** 把引导话术接在这张卡片输入框已有草稿后面（textarea 或 contenteditable 都认），由你决定发不发。 */
 		function fillComposer(card, text) {
 			const input = card?.querySelector("[data-composer-input]");
 			if (input == null) return false;
 			input.focus();
 			if (input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement) {
-				Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, text);
+				const draft = input.value.trim() === "" ? "" : `${input.value}\n\n`;
+				Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, draft + text);
 				input.dispatchEvent(new Event("input", { bubbles: true }));
 			} else {
-				window.getSelection()?.selectAllChildren(input);
-				if (!document.execCommand("insertText", false, text)) {
-					input.textContent = text;
+				const hasDraft = (input.textContent ?? "").trim() !== "";
+				const selection = window.getSelection();
+				selection?.selectAllChildren(input);
+				if (hasDraft) selection?.collapseToEnd();
+				const insert = hasDraft ? `\n\n${text}` : text;
+				if (!document.execCommand("insertText", false, insert)) {
+					input.textContent = hasDraft ? input.textContent + insert : text;
 					input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
 				}
 			}
