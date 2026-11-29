@@ -6,7 +6,7 @@ import { join, dirname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PLUGINS = ["dsh-pod-ui", "pod-muse-nudge"];
+const PLUGINS = ["dsh-pod-ui"];
 const CAPABILITIES = new Set(["fs:read", "fs:write", "shell", "subprocess", "network:egress", "network:ingress", "credentials:read", "credentials:list", "credentials:provider", "llm:adapter", "sessions:read", "system-prompt:write", "tools:register", "remote:expose", "plugin:install"]);
 const read = (dir, file) => readFileSync(join(root, dir, file), "utf8");
 const manifest = (dir) => JSON.parse(read(dir, "package.json"));

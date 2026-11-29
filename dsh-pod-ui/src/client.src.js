@@ -15,6 +15,7 @@ window.__ModuleLoader__.load({
 /*__ATTACHMENT_KEEPER__*/
 /*__ACCOUNT_MENU__*/
 /*__MARKDOWN_LITE__*/
+/*__ONBOARDING__*/
 		// 浅色皮肤（glow / classic）存在本机，挂在 <html data-cc-skin> 上；只有经典白需要这个属性
 		const SKIN_KEY = "cc-skin";
 		const skinStore = (() => {
@@ -272,6 +273,19 @@ window.__ModuleLoader__.load({
 				// 宿主半侧没起来（旧版本、离线预览）：保留默认值
 			}
 			return podConfig;
+		}
+		/** 第一次打开模块时目录可能还不存在，dsh 不肯在不存在的目录上登记工作区：先请宿主半侧建好。失败不拦，交给登记那一步报错。 */
+		async function ensureDir(dir) {
+			try {
+				await fetch(POD_ENSURE_DIR_ROUTE.slice(1), {
+					method: "POST",
+					credentials: "same-origin",
+					headers: { "content-type": "application/json", accept: "application/json" },
+					body: JSON.stringify({ dir })
+				});
+			} catch {
+				// 宿主半侧没起来（旧版本、离线预览）
+			}
 		}
 		const PENDING_TTL_MS = 30 * 60 * 1000; // 开了新会话却迟迟没发消息，这么久后不再认领
 		// 正在等认领的新会话：点了未建好的模块或「换新会话」后，第一条消息建出的会话归它
@@ -642,6 +656,29 @@ div:has(> [data-schedule-reminder-entry]), [data-slot="conversation.session.head
 @keyframes cc-badge-in { from { transform: scale(0); } }
 /* 新会话页：吉祥物和输入框之间留一道空隙，不贴着。display:block 让它不落在一行文字里，点空白处就不会在它旁边放出光标 */
 .cc-hero-mark { display: block; margin: -30px auto 0; user-select: none; }
+.cc-guide {
+	position: fixed; z-index: 30; box-sizing: border-box; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px;
+	border-radius: 18px; border: 1px solid rgba(47, 107, 255, .18);
+	background: linear-gradient(135deg, rgba(47, 107, 255, .07), rgba(20, 163, 168, .05)), rgba(255, 255, 255, .82);
+	backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+	box-shadow: 0 18px 40px -24px rgba(31, 42, 89, .45), 0 1px 0 rgba(255, 255, 255, .85) inset;
+	color: var(--dsw-alias-label-primary, #15181f); font-size: 14px; line-height: 1.55;
+	animation: cc-guide-in .32s cubic-bezier(.2, .8, .2, 1);
+}
+[data-ds-dark-theme] .cc-guide { background: linear-gradient(135deg, rgba(47, 107, 255, .16), rgba(20, 163, 168, .10)), rgba(20, 19, 25, .84); border-color: rgba(129, 148, 255, .26); color: #ecebf2; }
+.cc-guide-mascot { flex: none; display: block; }
+.cc-guide-body { min-width: 0; flex: 1; }
+.cc-guide-title { font-size: 15px; margin-bottom: 2px; }
+.cc-guide-title b { color: var(--cc-accent, #2F6BFF); }
+.cc-guide-say { margin: 0 0 6px; }
+.cc-guide-steps { margin: 0 0 10px; padding-left: 20px; opacity: .82; font-size: 13px; }
+.cc-guide-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-guide-actions button { border: 1px solid rgba(47, 107, 255, .22); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer; background: rgba(255, 255, 255, .6); color: inherit; }
+.cc-guide-actions .cc-guide-go { background: var(--cc-accent, #2F6BFF); border-color: transparent; color: #fff; }
+.cc-guide-actions .cc-guide-later { border-color: transparent; background: transparent; opacity: .7; }
+[data-ds-dark-theme] .cc-guide-actions button:not(.cc-guide-go) { background: rgba(255, 255, 255, .06); }
+@keyframes cc-guide-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cc-guide { animation: none; } }
 /* 点页面空白处不显示闪动的光标（Edge 的「插入符浏览」F7 打开时，点哪儿都会放一个光标）；能输入的地方照常显示 */
 body { caret-color: transparent; }
 input, textarea, select, [contenteditable]:not([contenteditable="false"]) { caret-color: auto; }
@@ -1450,7 +1487,7 @@ button[class*="_brand"][class*="_wide"]:has(.cc-brand-hit), [class*="_wide"] [cl
 @media (min-width: 768px) {
 	[class*="_logoRow"]:has(.cc-brand-hit) { height: auto !important; min-height: 0 !important; padding: 10px 0 6px 10px !important; }
 	.cc-head { margin-left: 12px; }
-	[data-composer-card] { margin-bottom: 24px; }
+	[data-composer-card] { margin-bottom: 8px; }
 }
 @media (min-width: 1600px) { .cc-head { margin-left: 20px; } }
 /* 会话头部：头像 44px，名字 17px、常规字重，两行之间留出空隙 */
@@ -4052,6 +4089,58 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			}, [sessionId, byId, openRouter]);
 		}
 
+		/** 当前会话是哪个内置模块（新开还没发消息的空白会话按等认领的模块算），不是就 null。 */
+		function guideModuleOf(sessionId, byId) {
+			if (sessionId == null || byId == null) return null;
+			const summary = byId[sessionId];
+			if (summary == null || summary.blank === true) return pendingBind?.kind === "module" ? pendingBind.name : null;
+			if (summary.origin === "subagent") return null;
+			const name = moduleNameOf(summary);
+			return MODULE_CATALOG.some((entry) => entry.name === name) ? name : null;
+		}
+
+		/** 把引导话术填进这张卡片的输入框（textarea 或 contenteditable 都认），由你决定发不发。 */
+		function fillComposer(card, text) {
+			const input = card?.querySelector("[data-composer-input]");
+			if (input == null) return false;
+			input.focus();
+			if (input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement) {
+				Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, text);
+				input.dispatchEvent(new Event("input", { bubbles: true }));
+			} else {
+				window.getSelection()?.selectAllChildren(input);
+				if (!document.execCommand("insertText", false, text)) {
+					input.textContent = text;
+					input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+				}
+			}
+			return true;
+		}
+
+		const GUIDE_MASCOT_PX = 64;
+		function GuideCard({ name, rect }) {
+			const [, bump] = useState(0);
+			const guide = onboardingFor(name);
+			if (guide === null || onboardingDone(window.localStorage, name)) return null;
+			const finish = () => {
+				markOnboardingDone(window.localStorage, name);
+				bump((n) => n + 1);
+			};
+			const width = Math.min(rect.width, 560);
+			return h("section", { className: "cc-guide", role: "dialog", "aria-label": `${name} 新手引导`, style: { left: rect.left, bottom: window.innerHeight - rect.top + 10, width } },
+				h("span", { className: "cc-guide-mascot", "aria-hidden": true }, h(Mascot, { state: "idle", height: GUIDE_MASCOT_PX })),
+				h("div", { className: "cc-guide-body" },
+					h("div", { className: "cc-guide-title" }, h("b", null, name), ` · 新手引导：${guide.title}`),
+					h("p", { className: "cc-guide-say" }, guide.say),
+					h("ol", { className: "cc-guide-steps" }, guide.steps.map((step, index) => h("li", { key: index }, step))),
+					h("div", { className: "cc-guide-actions" },
+						h("button", { type: "button", className: "cc-guide-go", onClick: () => {
+							if (fillComposer(rect.card, guide.prompt)) finish();
+						} }, "带我设置"),
+						h("button", { type: "button", className: "cc-guide-done", onClick: finish }, "已完成"),
+						h("button", { type: "button", className: "cc-guide-later", onClick: finish }, "以后再说"))));
+		}
+
 		function DockOverlay({ sessionId, useSessions, useSessionStatus, openWorker, stopWorker, refreshCatalog, openRouter }) {
 			const anchorRef = useRef(null);
 			useAttachmentKeeper(sessionId, anchorRef);
@@ -4148,7 +4237,9 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			// 气泡起飞与归巢的位置：思考姿势头顶右侧的思考泡泡
 			const perchTop = window.innerHeight - perchStyle.bottom - perchHeight;
 			const home = showPerch ? { x: perchStyle.left + perchWidth * THINK_SPOT.x, y: perchTop + perchHeight * THINK_SPOT.y } : null;
+			const guideName = guideModuleOf(sessionId, byId);
 			const overlay = h(Fragment, null,
+				guideName !== null && items.length === 0 ? h(GuideCard, { key: guideName, name: guideName, rect }) : null,
 				showPerch ? h("span", { ref: perchRef, className: "cc-perch", style: perchStyle }, h(Mascot, { state: perchState, height: perchHeight, fx: true, oopsKey: failedSeen.current.size })) : null,
 				h("div", { className: "cc-bubbles", "aria-live": "polite", style: { left: bubblesLeft, bottom: aboveCard - 2, maxWidth: Math.max(160, rect.left + rect.width - bubblesLeft - 8), "--cc-wk": wkColor } },
 					items.map((item) => h(Bubble, { key: item.id, sessionId, item, live: item.kind === "muse" ? muse.find((task) => task.id === item.taskId) ?? null : item.external ? gemini.find((task) => task.cwd === item.cwd && (task.turns ?? 1) === item.turns) ?? null : null, now, home, openWorker, stopWorker, registerEl, onHome: () => {
@@ -4409,6 +4500,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					ctx.uiWorkspace.startSession();
 					return;
 				}
+				await ensureDir(dir);
 				const created = await ctx.workspaces.create({ path: dir });
 				const workspace = created?.workspace ?? created?.value?.workspace ?? created;
 				const workspaceId = workspace?.workspaceId ?? workspace?.id;

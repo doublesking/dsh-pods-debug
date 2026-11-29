@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0
+
+- 默认模块改为 Inbox、Todo、Ops、Surf、Radar 五个；NAS、Cinema 改为可选，在 `modules` 里按名字写上即可加回。
+- 修复第一次打开模块报 `workspace/invalid-path … ENOENT`：插件启动时建好工作目录和各模块目录，宿主半侧新增 `POST /api/dsh-pod-ui/ensure-dir`（只建配置里的目录），开模块会话前先调它。
+- 新增模块新手引导：第一次进入内置模块时，吉祥物在输入框上方说明这一步要做什么（Inbox 连邮箱、Todo 记第一条、Ops 体检、Surf 装浏览器、Radar 配 AI HOT MCP），「带我设置」把引导话术填进输入框。
+- 默认用户名改为 `DSH User`（缩写 DU）。
+- 桌面端输入框下移（底部留白 24px → 8px），左下用户栏跟着变矮。
+- `externalBoards` 默认关闭；装了 AGY（Gemini 外援）时写 `{ gemini: true }` 打开。
+
 ## 1.1.0
 
 - 插件化：工作目录、模块列表、外援面板开关改为读本插件行的 `config`（`workDir` / `modules` / `externalBoards`），默认值为 `$HOME/work` 与原内置七个模块，不写配置时行为不变。

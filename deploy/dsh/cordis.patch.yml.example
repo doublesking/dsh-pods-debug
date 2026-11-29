@@ -8,10 +8,9 @@ plugins:
   "ui-brand-official": false
   "dsh-pod-ui":
     path: "/home/dsh/plugins/dsh-pod-ui"
-  "dsh-email":
-    path: "/home/dsh/plugins/dsh-email"
-  "pod-muse-nudge":
-    path: "/home/dsh/plugins/pod-muse-nudge"
+  # 可选：安装时选了邮件插件才有这一行（deploy/install.sh --with-email）
+  # "dsh-email":
+  #   path: "/home/dsh/plugins/dsh-email"
 
 llm-pi-ai:
   apiKey: "ENV_DEEPSEEK_API_KEY"
