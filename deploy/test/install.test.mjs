@@ -14,6 +14,7 @@ test("default install: UI plugin and five modules only, optional parts off", () 
 	assert.doesNotMatch(out, /modules\/nas|muse-nudge|dsh-auth-gate|dsh-email|\/agy/);
 	assert.match(out, /login=0 email=0 agy=0/);
 	assert.match(out, /cp \S+\/deploy\/dsh\/AGENTS\.md \/home\/u\/\.dsh\/AGENTS\.md/);
+	assert.match(out, /- id: agent-instructions\n\s+disabled: false\n\s+config:\n\s+maxBytes: 65536/);
 });
 
 test("optional login, email and AGY are installed only when chosen", () => {

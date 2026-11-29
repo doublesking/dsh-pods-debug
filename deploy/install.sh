@@ -95,6 +95,15 @@ done
 # 3. Pod's rules (reply format, red lines) and the full charter
 seed_once "$REPO_DIR/deploy/dsh/AGENTS.md" "$DSH_HOME_DIR/AGENTS.md"
 seed_once "$REPO_DIR/deploy/dsh/charter.md" "$WORK_DIR/docs/charter.md"
+# dsh drops the global AGENTS.md first when the instructions exceed maxBytes; Pod's rules need 64 KB
+rules_patch="$DSH_HOME_DIR/profiles/$PROFILE/cordis.patch.yml"
+if grep -qs "id: agent-instructions" "$rules_patch"; then
+	echo "= keep agent-instructions config"
+elif grep -qsE '^[^#[:space:]-]' "$rules_patch"; then
+	echo "! $rules_patch is a mapping, not a patch list: set agent-instructions maxBytes: 65536 by hand" >&2
+else
+	append "$rules_patch" "- id: agent-instructions" "  disabled: false" "  config:" "    maxBytes: 65536"
+fi
 
 # 4. Optional parts
 if [[ "$AUTH" == 1 ]]; then
