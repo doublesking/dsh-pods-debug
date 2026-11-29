@@ -290,6 +290,8 @@ window.__ModuleLoader__.load({
 		const PENDING_TTL_MS = 30 * 60 * 1000; // 开了新会话却迟迟没发消息，这么久后不再认领
 		// 正在等认领的新会话：点了未建好的模块或「换新会话」后，第一条消息建出的会话归它
 		let pendingBind = null;
+		const pendingListeners = new Set();
+		const notifyPending = () => pendingListeners.forEach((listener) => listener());
 
 		const titleOf = (summary) => String(summary?.displayTitle ?? summary?.title ?? "").trim();
 		// dsh 偶尔下发不带标题的摘要，显示名会退回成目录名（如 "ops"、"work"）；这时按目录认回模块名 / 主会话名
@@ -307,11 +309,13 @@ window.__ModuleLoader__.load({
 			const known = Object.keys(byId ?? {}).filter((id) => byId[id]?.blank !== true);
 			pendingBind = { ...target, known: new Set(known), sawDraft: false, since: Date.now() };
 			document.documentElement.style.setProperty("--cc-ask", JSON.stringify(`向 ${target.name} 提问`));
+			notifyPending();
 		}
 
 		function endPending() {
 			pendingBind = null;
 			document.documentElement.style.removeProperty("--cc-ask");
+			notifyPending();
 		}
 
 		/** 为等认领的目标开会话（可能要先登记工作区）。失败时撤掉等认领，免得输入框一直写着「向 X 提问」，并告诉你没开成。 */
@@ -4091,8 +4095,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 
 		/** 当前会话是哪个内置模块（新开还没发消息的空白会话按等认领的模块算），不是就 null。 */
 		function guideModuleOf(sessionId, byId) {
-			if (sessionId == null || byId == null) return null;
-			const summary = byId[sessionId];
+			const summary = sessionId == null ? null : byId?.[sessionId];
 			if (summary == null || summary.blank === true) return pendingBind?.kind === "module" ? pendingBind.name : null;
 			if (summary.origin === "subagent") return null;
 			const name = moduleNameOf(summary);
@@ -4144,6 +4147,12 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 		function DockOverlay({ sessionId, useSessions, useSessionStatus, openWorker, stopWorker, refreshCatalog, openRouter }) {
 			const anchorRef = useRef(null);
 			useAttachmentKeeper(sessionId, anchorRef);
+			const [, pendingTick] = useState(0);
+			useEffect(() => {
+				const listener = () => pendingTick((n) => n + 1);
+				pendingListeners.add(listener);
+				return () => void pendingListeners.delete(listener);
+			}, []);
 			const hasSessions = typeof useSessions === "function";
 			const origin = hasSessions ? useSessions((s) => s.byId?.[sessionId]?.origin) : void 0;
 			const catalog = hasSessions ? useSessions((s) => s.projectionsBySession?.[sessionId]?.values?.subagentCatalog) : void 0;
