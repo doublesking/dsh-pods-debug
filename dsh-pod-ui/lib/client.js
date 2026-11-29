@@ -5520,7 +5520,8 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					input.textContent = hasDraft ? `${input.textContent}${insert}` : text;
 					input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: insert }));
 				}
-				// 没填进去就别把引导标成完成
+				// Lexical 下一帧才把粘贴的文字画进 DOM；没填进去就别把引导标成完成
+				await nextFrame();
 				return (input.textContent ?? "").includes(text.slice(0, 12));
 			}
 			return true;
@@ -5540,6 +5541,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 		const guideVisible = (name) => onboardingFor(name) !== null && !guideSnoozed.has(name) && !onboardingDone(guideStorage(), name);
 		function GuideCard({ name, rect }) {
 			const [, bump] = useState(0);
+			const filling = useRef(false);
 			const guide = onboardingFor(name);
 			if (!guideVisible(name)) return null;
 			const finish = () => {
@@ -5560,7 +5562,10 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					h("ol", { className: "cc-guide-steps" }, guide.steps.map((step, index) => h("li", { key: index }, step))),
 					h("div", { className: "cc-guide-actions" },
 						h("button", { type: "button", className: "cc-guide-go", onClick: () => {
+							if (filling.current) return;
+							filling.current = true;
 							fillComposer(rect.card, guide.prompt).then((filled) => {
+								filling.current = false;
 								if (filled) finish();
 							});
 						} }, "带我设置"),
