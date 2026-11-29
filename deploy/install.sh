@@ -48,7 +48,9 @@ run() {
 append() { # append <file> <line>...
 	local file="$1"; shift
 	printf '+ append to %s:\n' "$file"; printf '    %s\n' "$@"
-	[[ $DRY_RUN -eq 1 ]] || printf '%s\n' "$@" >> "$file"
+	[[ $DRY_RUN -eq 1 ]] && return
+	[[ ! -s "$file" || -z "$(tail -c 1 "$file")" ]] || echo >> "$file"
+	printf '%s\n' "$@" >> "$file"
 }
 
 seed_once() { # seed_once <src> <dest>: keep a file that is already there
