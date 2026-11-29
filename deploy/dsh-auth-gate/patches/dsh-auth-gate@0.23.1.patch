@@ -315,6 +315,25 @@ index 887808d..bac2cef 100644
      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
      res.end(passwordChangePageHtml(resolveLoginNotice(queryOf(req).get("notice"))));
  }
+diff --git a/lib/host/shared/guard/http.js b/lib/host/shared/guard/http.js
+index 30e1998..35c3189 100644
+--- a/lib/host/shared/guard/http.js
++++ b/lib/host/shared/guard/http.js
+@@ -10,7 +10,13 @@ export function isNavigationRequest(req) {
+     if (typeof mode === "string" && mode.toLowerCase() === "navigate")
+         return true;
+     const dest = req.headers["sec-fetch-dest"];
+-    return typeof dest === "string" && dest.toLowerCase() === "document";
++    if (typeof dest === "string")
++        return dest.toLowerCase() === "document";
++    // 纯 http（非 localhost）下浏览器不发 Sec-Fetch-*：只认 GET 且 Accept 以 text/html 开头（浏览器地址栏导航的形状）
++    if (typeof mode === "string")
++        return false;
++    const accept = req.headers["accept"];
++    return req.method === "GET" && typeof accept === "string" && accept.startsWith("text/html");
+ }
+ /**
+  * Location 消毒（§6）：只允许站内相对路径（`/` 开头、非 `//`、无反斜杠、无控制符）。
 diff --git a/lib/host/shared/login-page/login-page-assets.js b/lib/host/shared/login-page/login-page-assets.js
 index 5515abf..bfae70c 100644
 --- a/lib/host/shared/login-page/login-page-assets.js
