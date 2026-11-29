@@ -53,6 +53,14 @@ append() { # append <file> <line>...
 	printf '%s\n' "$@" >> "$file"
 }
 
+patch_list() { # patch_list <file>: true when entries can be appended; dsh's empty `[]` becomes an empty list
+	if grep -qsxE '[[:space:]]*\[\][[:space:]]*' "$1"; then
+		echo "+ drop the empty list [] from $1"
+		[[ $DRY_RUN -eq 1 ]] || { grep -vxE '[[:space:]]*\[\][[:space:]]*' "$1" > "$1.new" || true; mv "$1.new" "$1"; }
+	fi
+	! grep -vsxE '[[:space:]]*\[\][[:space:]]*' "$1" | grep -qE '^[^#[:space:]-]'
+}
+
 seed_once() { # seed_once <src> <dest>: keep a file that is already there
 	if [[ -e "$2" ]]; then echo "= keep $2"; else run mkdir -p "$(dirname "$2")"; run cp "$1" "$2"; fi
 }
@@ -101,7 +109,7 @@ seed_once "$REPO_DIR/deploy/dsh/charter.md" "$WORK_DIR/docs/charter.md"
 rules_patch="$DSH_HOME_DIR/profiles/$PROFILE/cordis.patch.yml"
 if grep -qs "id: agent-instructions" "$rules_patch"; then
 	echo "= keep agent-instructions config"
-elif grep -qsE '^[^#[:space:]-]' "$rules_patch"; then
+elif ! patch_list "$rules_patch"; then
 	echo "! $rules_patch is a mapping, not a patch list: set agent-instructions maxBytes: 65536 by hand" >&2
 else
 	append "$rules_patch" "- id: agent-instructions" "  disabled: false" "  config:" "    maxBytes: 65536"
@@ -153,7 +161,7 @@ if [[ "$AUTH" == 1 ]]; then
 		if [[ -n "$AUTH_COOKIE_SECURE$AUTH_ORIGIN" ]]; then
 			echo "! dsh-auth-gate is already configured in $profile_dir/cordis.patch.yml; edit its row by hand${AUTH_COOKIE_SECURE:+ (cookieSecure: $AUTH_COOKIE_SECURE)}${AUTH_ORIGIN:+ (publicHost: \"$AUTH_ORIGIN\")}" >&2
 		fi
-	elif grep -qsE '^[^#[:space:]-]' "$profile_dir/cordis.patch.yml"; then
+	elif ! patch_list "$profile_dir/cordis.patch.yml"; then
 		echo "! $profile_dir/cordis.patch.yml is a mapping, not a patch list: add the dsh-auth-gate settings from deploy/dsh-auth-gate/cordis.patch.snippet.yml by hand (cookieSecure: ${AUTH_COOKIE_SECURE:-true})" >&2
 	else
 		append "$profile_dir/cordis.patch.yml" "- id: dsh-auth-gate" "  name: dsh-auth-gate" "  config:" "    mode: password" "    telemetry: false" "    cookieSecure: ${AUTH_COOKIE_SECURE:-true}" \
