@@ -4135,14 +4135,13 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					input.dispatchEvent(new Event("input", { bubbles: true }));
 				}
 			} else {
-				const hasDraft = (input.textContent ?? "").trim() !== "";
-				const selection = window.getSelection();
-				selection?.selectAllChildren(input);
-				if (hasDraft) selection?.collapseToEnd();
-				const insert = hasDraft ? `\n\n${text}` : text;
-				if (!document.execCommand("insertText", false, insert)) {
-					input.textContent = hasDraft ? input.textContent + insert : text;
-					input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+				// 编辑器不认在末尾单独插入的换行：整段选中，草稿连同话术一次写回
+				const draft = (input.innerText ?? input.textContent ?? "").trim();
+				const full = draft === "" ? text : `${draft}\n\n${text}`;
+				window.getSelection()?.selectAllChildren(input);
+				if (!document.execCommand("insertText", false, full)) {
+					input.textContent = full;
+					input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: full }));
 				}
 			}
 			return true;
