@@ -1,6 +1,6 @@
 {
   "name": "dsh-pod-ui",
-  "version": "1.1.0",
+  "version": "2.2.0",
   "description": "Pod：唯一入口 UI。侧栏 Pod 主会话 + 模块、会话头部、参考图式气泡、单行输入框、Pod 字形状态灯、Worker 气泡飞出飞回",
   "private": true,
   "type": "module",

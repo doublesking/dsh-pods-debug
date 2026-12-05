@@ -26,6 +26,7 @@ const bundledKeeper = stripEsmExports(readFileSync(join(root, "src", "attachment
 const bundledAccountMenu = stripEsmExports(readFileSync(join(root, "src", "account-menu.js"), "utf8"));
 const bundledConfig = stripEsmExports(readFileSync(join(root, "lib", "config.js"), "utf8"));
 const bundledMarkdown = stripEsmExports(readFileSync(join(root, "src", "markdown-lite.js"), "utf8"));
+const bundledOnboarding = stripEsmExports(readFileSync(join(root, "src", "onboarding.js"), "utf8"));
 
 const source = readFileSync(join(root, "src", "client.src.js"), "utf8");
 if (source.split("/*__ASSETS__*/").length !== 2) throw new Error("expected exactly one /*__ASSETS__*/ placeholder");
@@ -34,6 +35,7 @@ if (source.split("/*__ATTACHMENT_KEEPER__*/").length !== 2) throw new Error("exp
 if (source.split("/*__ACCOUNT_MENU__*/").length !== 2) throw new Error("expected exactly one /*__ACCOUNT_MENU__*/ placeholder");
 if (source.split("/*__POD_CONFIG__*/").length !== 2) throw new Error("expected exactly one /*__POD_CONFIG__*/ placeholder");
 if (source.split("/*__MARKDOWN_LITE__*/").length !== 2) throw new Error("expected exactly one /*__MARKDOWN_LITE__*/ placeholder");
+if (source.split("/*__ONBOARDING__*/").length !== 2) throw new Error("expected exactly one /*__ONBOARDING__*/ placeholder");
 
 const picked = Object.fromEntries(REQUIRED.map((key) => [key, assets[key]]));
 const out = source
@@ -42,6 +44,7 @@ const out = source
 	.replace("/*__ATTACHMENT_KEEPER__*/", () => bundledKeeper)
 	.replace("/*__ACCOUNT_MENU__*/", () => bundledAccountMenu)
 	.replace("/*__MARKDOWN_LITE__*/", () => bundledMarkdown)
+	.replace("/*__ONBOARDING__*/", () => bundledOnboarding)
 	.replace("/*__POD_CONFIG__*/", () => bundledConfig);
 
 writeFileSync(join(root, "lib", "client.js"), out);

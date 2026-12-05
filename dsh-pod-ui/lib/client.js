@@ -938,7 +938,7 @@ function fileMenuItems(kind, state) {
 }
 
 const PROFILE_NAME_MAX = 24;
-const DEFAULT_OWNER = { name: "Doubles", initials: "DS" };
+const DEFAULT_OWNER = { name: "Pod User", initials: "PU" };
 
 /** 设置里填的显示名：去掉首尾空白和换行，最多 PROFILE_NAME_MAX 个字。 */
 function normalizeDisplayName(value) {
@@ -1217,6 +1217,83 @@ function parseMarkdown(text) {
 	return blocks;
 }
 
+// 模块新手引导：第一次进入内置模块时，吉祥物在输入框上方给出这一步该做什么，「带我设置」把引导话术填进输入框交给模块自己去做。
+// 不依赖 DOM 和 node:*，单测直接导入；构建时内嵌进 lib/client.js。
+const ONBOARDING_KEY_PREFIX = "pod-ui:onboarded:";
+
+const POD_ONBOARDING = Object.freeze({
+	Inbox: Object.freeze({
+		title: "连接邮箱",
+		say: "嗨，我是 Inbox！先把邮箱连上，我才能帮你看新邮件、整理待办、起草回复～",
+		steps: Object.freeze([
+			"安装时勾选了邮件插件（dsh-email）才有邮件工具",
+			"在 dsh 设置的邮件页里添加账号，授权码只填在设置页",
+			"回来点「带我设置」，我检查一遍还差哪一步"
+		]),
+		prompt: "帮我完成邮箱初始化：先用 email_health 检查邮件插件和账号状态，告诉我还差哪一步、去哪里填。没有 email_* 工具就告诉我邮件插件没装、怎么装。账号密码和授权码我自己在设置页里填，不要让我发在聊天里。"
+	}),
+	Todo: Object.freeze({
+		title: "记下第一条待办",
+		say: "我是 Todo，你的待办都记在 todo.md 里，到点我会提醒你～",
+		steps: Object.freeze([
+			"直接说「明天 10 点交周报」，我就记下",
+			"说「看看待办」随时查看、完成、改期",
+			"来点「带我设置」，我们先记一条试试"
+		]),
+		prompt: "帮我初始化 Todo：没有 todo.md 就按你的准则建一份，然后用三句话告诉我怎么加待办、怎么设提醒，再帮我加一条试试：「明天上午 10 点 熟悉一下 DSH Pods」。"
+	}),
+	Ops: Object.freeze({
+		title: "做一次体检",
+		say: "我是 Ops，管这台机器的健康：磁盘、内存、服务，有异常我先说～",
+		steps: Object.freeze([
+			"我默认只读，改系统的事只出操作单",
+			"先做一次体检，认识一下这台机器",
+			"之后说「巡检一下」随时再查"
+		]),
+		prompt: "帮我做一次初始体检：只读查看这台机器的系统版本、CPU、内存、磁盘和 dsh 服务状态，用 5 行以内告诉我结果和需要注意的地方，不改任何东西。"
+	}),
+	Surf: Object.freeze({
+		title: "装好 Pod 浏览器",
+		say: "我是 Surf，用一台专属的 Chromium 帮你打开网页、找信息、填表～先把浏览器装好吧！",
+		steps: Object.freeze([
+			"浏览器跑在容器里，经 Playwright MCP 交给我",
+			"需要 root 的安装步骤我只出操作单，你来执行",
+			"装好后我打开一个网页验证"
+		]),
+		prompt: "帮我装好 Pod 浏览器：先检查有没有可用的浏览器工具（Playwright MCP）。没有就对照 https://github.com/doublesking/dsh-pods-debug/tree/main/deploy/browser 的说明，列出这台机器还缺的安装步骤，需要 root 的命令只给我操作单，不要自己执行；装好后打开 https://example.com 验证。"
+	}),
+	Radar: Object.freeze({
+		title: "配置 AI HOT",
+		say: "我是 Radar，盯着 AI 圈的新闻和热点。我的消息源是 AI HOT 的 MCP 工具，先把它接上～",
+		steps: Object.freeze([
+			"在 dsh 设置里添加名为 aihot 的 MCP 服务器（aihot.news）",
+			"工具名以 mcp__aihot__ 开头就说明接好了",
+			"回来点「带我设置」，我调一次热点榜验证"
+		]),
+		prompt: "帮我配置 AI HOT MCP：先检查有没有 mcp__aihot__ 开头的工具。没有就告诉我在 dsh 里怎么添加名为 aihot 的 MCP 服务器、要填什么（不知道的地方如实说，不要编地址）；有的话调用 aihot_get_hot_topics 验证，给我前 3 条。"
+	})
+});
+
+function onboardingFor(name) {
+	return typeof name === "string" && Object.hasOwn(POD_ONBOARDING, name) ? POD_ONBOARDING[name] : null;
+}
+
+function onboardingDone(storage, name) {
+	try {
+		return storage?.getItem(`${ONBOARDING_KEY_PREFIX}${name}`) === "1";
+	} catch {
+		return false;
+	}
+}
+
+function markOnboardingDone(storage, name) {
+	try {
+		storage?.setItem(`${ONBOARDING_KEY_PREFIX}${name}`, "1");
+	} catch {
+		// 隐私模式等存不进：这次会话里照样关掉，下次再提示
+	}
+}
+
 		// 浅色皮肤（glow / classic）存在本机，挂在 <html data-cc-skin> 上；只有经典白需要这个属性
 		const SKIN_KEY = "cc-skin";
 		const skinStore = (() => {
@@ -1446,6 +1523,7 @@ function parseMarkdown(text) {
 		// Pod 配置：服务端半侧读 cordis 行配置算出结果，经 GET /api/dsh-pod-ui/config 交给浏览器半侧；构建时同一份代码内嵌进 lib/client.js。
 // 不依赖 node:*，浏览器也能跑。
 const POD_CONFIG_ROUTE = "/api/dsh-pod-ui/config";
+const POD_ENSURE_DIR_ROUTE = "/api/dsh-pod-ui/ensure-dir";
 const POD_MODULE_NAME_MAX = 6;
 const POD_MODULE_LIMIT = 12;
 const POD_FALLBACK_HOME = "/home/dsh";
@@ -1457,8 +1535,12 @@ const POD_DEFAULT_MODULES = Object.freeze([
 	Object.freeze({ name: "Todo", desc: "待办事项", dir: "modules/todo" }),
 	Object.freeze({ name: "Ops", desc: "系统运维", dir: "modules/ops" }),
 	Object.freeze({ name: "Surf", desc: "浏览器", dir: "modules/surf" }),
+	Object.freeze({ name: "Radar", desc: "AI 热点", dir: "modules/radar" })
+]);
+
+/** 不默认显示、但可以在 modules 里按名字点名加回来的内置模块。 */
+const POD_OPTIONAL_MODULES = Object.freeze([
 	Object.freeze({ name: "NAS", desc: "NAS 助手", dir: "modules/nas" }),
-	Object.freeze({ name: "Radar", desc: "AI 热点", dir: "modules/radar" }),
 	Object.freeze({ name: "Cinema", desc: "影视推荐", dir: null })
 ]);
 
@@ -1479,7 +1561,7 @@ function resolveModules(list, workDir) {
 	const seen = new Set();
 	const out = [];
 	for (const raw of source) {
-		const entry = typeof raw === "string" ? POD_DEFAULT_MODULES.find((m) => m.name === raw) ?? { name: raw } : raw;
+		const entry = typeof raw === "string" ? [...POD_DEFAULT_MODULES, ...POD_OPTIONAL_MODULES].find((m) => m.name === raw) ?? { name: raw } : raw;
 		const name = typeof entry?.name === "string" ? entry.name.trim() : "";
 		if (name === "" || name === POD_MAIN_TITLE || [...name].length > POD_MODULE_NAME_MAX || seen.has(name)) continue;
 		seen.add(name);
@@ -1492,8 +1574,9 @@ function resolveModules(list, workDir) {
 
 function resolveBoards(value) {
 	if (value === false) return { gemini: false, muse: false };
-	if (value == null || value === true) return { gemini: true, muse: true };
-	return { gemini: value.gemini !== false, muse: value.muse !== false };
+	if (value === true) return { gemini: true, muse: true };
+	if (value == null || typeof value !== "object") return { gemini: false, muse: false };
+	return { gemini: value.gemini === true, muse: value.muse === true };
 }
 
 /**
@@ -1514,6 +1597,12 @@ function moduleSlugOf(cwd, workDir) {
 	if (!cwd.startsWith(prefix)) return null;
 	const slug = cwd.slice(prefix.length).split("/")[0];
 	return slug === "" ? null : slug;
+}
+
+/** 允许宿主替浏览器建的目录：工作目录和各模块目录（首次打开模块时目录可能还不存在）。 */
+function ensurableDirs(resolved) {
+	const dirs = [resolved?.workDir, ...(resolved?.modules ?? []).map((m) => m.dir)];
+	return [...new Set(dirs.filter((dir) => typeof dir === "string" && isAbsolute(dir)))];
 }
 
 		let podConfig = resolvePodConfig({}, null);
@@ -1547,9 +1636,33 @@ function moduleSlugOf(cwd, workDir) {
 			}
 			return podConfig;
 		}
+		/** 第一次打开模块时目录可能还不存在，dsh 不肯在不存在的目录上登记工作区：先请宿主半侧建好。失败不拦，交给登记那一步报错。 */
+		async function ensureDir(dir) {
+			try {
+				await fetch(POD_ENSURE_DIR_ROUTE.slice(1), {
+					method: "POST",
+					credentials: "same-origin",
+					headers: { "content-type": "application/json", accept: "application/json" },
+					body: JSON.stringify({ dir })
+				});
+			} catch {
+				// 宿主半侧没起来（旧版本、离线预览）
+			}
+		}
 		const PENDING_TTL_MS = 30 * 60 * 1000; // 开了新会话却迟迟没发消息，这么久后不再认领
 		// 正在等认领的新会话：点了未建好的模块或「换新会话」后，第一条消息建出的会话归它
 		let pendingBind = null;
+		const pendingListeners = new Set();
+		const notifyPending = () => pendingListeners.forEach((listener) => listener());
+		/** 等认领的目标变了就重画（pendingBind 不是 React 状态）。 */
+		function usePendingTick() {
+			const [, tick] = useState(0);
+			useEffect(() => {
+				const listener = () => tick((n) => n + 1);
+				pendingListeners.add(listener);
+				return () => void pendingListeners.delete(listener);
+			}, []);
+		}
 
 		const titleOf = (summary) => String(summary?.displayTitle ?? summary?.title ?? "").trim();
 		// dsh 偶尔下发不带标题的摘要，显示名会退回成目录名（如 "ops"、"work"）；这时按目录认回模块名 / 主会话名
@@ -1565,13 +1678,15 @@ function moduleSlugOf(cwd, workDir) {
 		function beginPending(target, byId) {
 			// 空白会话不算「已有」：dsh 开新会话时会复用工作区里现成的空白草稿，它也该被认领
 			const known = Object.keys(byId ?? {}).filter((id) => byId[id]?.blank !== true);
-			pendingBind = { ...target, known: new Set(known), sawDraft: false, since: Date.now() };
+			pendingBind = { ...target, known: new Set(known), from: mainViewSessionId(byId ?? {}), sawDraft: false, since: Date.now() };
 			document.documentElement.style.setProperty("--cc-ask", JSON.stringify(`向 ${target.name} 提问`));
+			notifyPending();
 		}
 
 		function endPending() {
 			pendingBind = null;
 			document.documentElement.style.removeProperty("--cc-ask");
+			notifyPending();
 		}
 
 		/** 为等认领的目标开会话（可能要先登记工作区）。失败时撤掉等认领，免得输入框一直写着「向 X 提问」，并告诉你没开成。 */
@@ -1625,6 +1740,8 @@ function moduleSlugOf(cwd, workDir) {
 				// （以前点模块时恰逢摘要不全、又切去 Ops，Ops 会话被当成新会话改名成了 Inbox）
 				const cwd = typeof byId[current]?.cwd === "string" ? byId[current].cwd.replace(/\/+$/, "") : "";
 				const foreign = pinnedSessions.has(current) || (pending.dir != null && cwd !== "" && cwd !== pending.dir);
+				// 刚点完、主视图还停在点之前那个别处的会话：新会话还没切过来，先等
+				if (foreign && !pending.sawDraft && current === pending.from) return;
 				if (pending.known.has(current) || foreign) {
 					// 进过新会话又回到了已有会话：这次不建了
 					if (pending.sawDraft || foreign) endPending();
@@ -1916,6 +2033,33 @@ div:has(> [data-schedule-reminder-entry]), [data-slot="conversation.session.head
 @keyframes cc-badge-in { from { transform: scale(0); } }
 /* 新会话页：吉祥物和输入框之间留一道空隙，不贴着。display:block 让它不落在一行文字里，点空白处就不会在它旁边放出光标 */
 .cc-hero-mark { display: block; margin: -30px auto 0; user-select: none; }
+/* 吉祥物站在卡片外面、居中放大，卡片只装文字和按钮 */
+.cc-guide {
+	position: fixed; z-index: 30; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+	color: var(--dsw-alias-label-primary, #15181f); font-size: 14px; line-height: 1.55;
+	animation: cc-guide-in .32s cubic-bezier(.2, .8, .2, 1);
+}
+.cc-guide-mascot { flex: none; display: block; margin-bottom: -4px; filter: drop-shadow(0 14px 18px rgba(31, 42, 89, .22)); }
+.cc-guide-body {
+	width: 100%; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 16px 20px 14px; text-align: center;
+	border-radius: 20px; border: 1px solid rgba(47, 107, 255, .18);
+	background: linear-gradient(135deg, rgba(47, 107, 255, .07), rgba(20, 163, 168, .05)), rgba(255, 255, 255, .82);
+	backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+	box-shadow: 0 18px 40px -24px rgba(31, 42, 89, .45), 0 1px 0 rgba(255, 255, 255, .85) inset;
+}
+[data-ds-dark-theme] .cc-guide { color: #ecebf2; }
+[data-ds-dark-theme] .cc-guide-body { background: linear-gradient(135deg, rgba(47, 107, 255, .16), rgba(20, 163, 168, .10)), rgba(20, 19, 25, .84); border-color: rgba(129, 148, 255, .26); }
+.cc-guide-title { font-size: 15px; margin-bottom: 2px; }
+.cc-guide-title b { color: var(--cc-accent, #2F6BFF); }
+.cc-guide-say { margin: 0 0 6px; }
+.cc-guide-steps { display: table; margin: 0 auto 12px; padding-left: 20px; text-align: left; opacity: .82; font-size: 13px; }
+.cc-guide-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.cc-guide-actions button { border: 1px solid rgba(47, 107, 255, .22); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer; background: rgba(255, 255, 255, .6); color: inherit; }
+.cc-guide-actions .cc-guide-go { background: var(--cc-accent, #2F6BFF); border-color: transparent; color: #fff; }
+.cc-guide-actions .cc-guide-later { border-color: transparent; background: transparent; opacity: .7; }
+[data-ds-dark-theme] .cc-guide-actions button:not(.cc-guide-go) { background: rgba(255, 255, 255, .06); }
+@keyframes cc-guide-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cc-guide { animation: none; } }
 /* 点页面空白处不显示闪动的光标（Edge 的「插入符浏览」F7 打开时，点哪儿都会放一个光标）；能输入的地方照常显示 */
 body { caret-color: transparent; }
 input, textarea, select, [contenteditable]:not([contenteditable="false"]) { caret-color: auto; }
@@ -1957,6 +2101,8 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) { care
 .cc-header-more:focus-visible, .cc-pod-wrap:focus-visible { outline: 2px solid #4d6bfe; outline-offset: 2px; }
 
 /* 精简第三档：侧栏收起后完全隐藏（宽度归零且透明，不留白条、不遮挡左侧气泡），Pod 以悬浮圆钮停在左上，头部隐藏重复头像 */
+/* 原生会话列表底部的渐隐条是不透明侧栏色，压在磨砂侧栏上成了一道白雾，用户栏看着像另一块 */
+[data-slot="sidebar"] [class*="_scrollFade"] { display: none !important; }
 [data-slot="sidebar"] > [class*="_collapsed"] { background: transparent !important; border: 0 !important; box-shadow: none !important; pointer-events: none; }
 [data-sidebar-collapsed="true"][data-rightbar-collapsed="true"] { grid-template-columns: 0 minmax(0, 1fr) 0 !important; }
 [data-sidebar-collapsed="true"] > :has(> [data-slot="sidebar"]),
@@ -1990,7 +2136,7 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]) { care
 	[data-chat-flow-kind="turn-tail"], [data-chat-flow-kind="turn-tail"] > * { margin-left: 0 !important; padding-left: 6px !important; }
 	[data-chat-flow-kind="user"] [class*="_userStack"] { max-width: 88% !important; padding-right: 6px !important; }
 	${RESPONSE_MD} { padding: 4px 6px 8px 6px !important; }
-	${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { max-width: 96%; backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); }
+	${RESPONSE_MD} > :not(hr) { max-width: 96%; backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); }
 	${USER_BUBBLE} { backdrop-filter: blur(12px) saturate(145%); -webkit-backdrop-filter: blur(12px) saturate(145%); }
 	/* 手机竖屏重新锚定 Glow 光斑尺寸，让三色微光在窄屏内清晰可见 */
 	[data-slot="root"] > [class*="_frame"] {
@@ -2240,11 +2386,11 @@ ${USER_BUBBLE} {
 	border-color: rgba(129, 148, 255, .32) !important;
 	box-shadow: 0 12px 30px -14px rgba(47, 107, 255, .48), 0 0 18px -8px rgba(20, 163, 168, .28), 0 1px 0 rgba(244, 242, 248, .14) inset !important;
 }
-/* 最终回复按段拆成多个气泡：每段（段落、列表、代码、引用、表格）各占一个，像连发的几条消息；放开各层裁切，防止左侧阴影与操作按钮被切 */
+/* 最终回复按段拆成多个气泡：每段（段落、标题、列表、代码、引用、表格）各占一个，像连发的几条消息；放开各层裁切，防止左侧阴影与操作按钮被切 */
 [data-chat-flow], [data-chat-flow] [data-chat-flow-kind], [data-chat-flow] [data-chat-flow-kind] *, [data-actions-reveal], ${RESPONSE_MD} { overflow: visible !important; contain: none !important; }
 [data-chat-flow-kind="user"] [class*="_userStack"] { padding-right: 4px; }
 ${RESPONSE_MD} { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 4px 10px 8px; box-sizing: border-box; overflow: visible !important; }
-${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) {
+${RESPONSE_MD} > :not(hr) {
 	width: fit-content; max-width: min(100%, 760px); min-width: 0; box-sizing: border-box; margin: 0 !important;
 	background: linear-gradient(135deg, rgba(20, 163, 168, .12), rgba(224, 122, 46, .09)), rgba(255, 255, 255, .70);
 	backdrop-filter: blur(18px) saturate(150%);
@@ -2254,20 +2400,20 @@ ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) {
 	border-radius: 20px 20px 20px 6px; padding: 10px 16px; overflow-x: auto !important;
 	transition: border-color .22s ease, box-shadow .22s ease;
 }
-[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) {
+[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr) {
 	background: linear-gradient(135deg, rgba(20, 163, 168, .22), rgba(224, 122, 46, .16)), rgba(20, 19, 25, .70);
 	border-color: rgba(20, 163, 168, .34);
 	box-shadow: 0 12px 30px -14px rgba(20, 163, 168, .38), 0 0 22px -8px rgba(224, 122, 46, .26), 0 1px 0 rgba(244, 242, 248, .14) inset;
 }
-${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6):hover {
+${RESPONSE_MD} > :not(hr):hover {
 	border-color: rgba(20, 163, 168, .34);
 }
-[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6):hover {
+[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr):hover {
 	border-color: rgba(20, 163, 168, .48);
 	box-shadow: 0 14px 34px -14px rgba(20, 163, 168, .46), 0 0 26px -8px rgba(224, 122, 46, .32), 0 1px 0 rgba(244, 242, 248, .18) inset;
 }
 ${RESPONSE_MD} > :is(ul, ol) { padding-left: 38px !important; }
-${RESPONSE_MD} > :is(h1, h2, h3, h4, h5, h6) { margin: 8px 4px 0 !important; }
+${RESPONSE_MD} > :is(h1, h2, h3, h4, h5, h6) { font-size: 1em !important; line-height: inherit !important; }
 ${RESPONSE_MD} > hr { display: none; }
 ${REVEAL_HIDE_RULES}
 /* 新气泡从 0 高度长出来（连同内边距、间隙），已有的消息被平滑顶上去，而不是瞬间跳一下。interpolate-size 让 height 能从 0 过渡到 auto（Chrome / Edge 129+；不认的浏览器只是少了高度过渡） */
@@ -2714,7 +2860,7 @@ button[class*="_brand"][class*="_wide"]:has(.cc-brand-hit), [class*="_wide"] [cl
 	/* 对话区：原生一行最多 1100px、气泡最多 760px，2K 屏上两边空出一大片。加宽到 1440px，气泡和字号也跟着放大 */
 	[data-chat-flow] { max-width: min(100% - 96px, 1440px) !important; }
 	[data-composer-card] { max-width: calc(32px + min(100% - 96px, 1440px)) !important; }
-	${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { max-width: min(100%, 1000px); }
+	${RESPONSE_MD} > :not(hr) { max-width: min(100%, 1000px); }
 	${RESPONSE_MD} { font-size: 17px; }
 	${USER_BUBBLE} { font-size: 17px !important; }
 	[data-composer-card] [data-composer-input], [data-composer-card] [data-composer-placeholder]::before { font-size: 17px !important; }
@@ -2724,7 +2870,7 @@ button[class*="_brand"][class*="_wide"]:has(.cc-brand-hit), [class*="_wide"] [cl
 @media (min-width: 768px) {
 	[class*="_logoRow"]:has(.cc-brand-hit) { height: auto !important; min-height: 0 !important; padding: 10px 0 6px 10px !important; }
 	.cc-head { margin-left: 12px; }
-	[data-composer-card] { margin-bottom: 24px; }
+	[data-composer-card] { margin-bottom: 8px; }
 }
 @media (min-width: 1600px) { .cc-head { margin-left: 20px; } }
 /* 会话头部：头像 44px，名字 17px、常规字重，两行之间留出空隙 */
@@ -2736,7 +2882,7 @@ button[class*="_brand"][class*="_wide"]:has(.cc-brand-hit), [class*="_wide"] [cl
 /* 气泡：正文 16px、行高 1.6，内边距加大 */
 ${USER_BUBBLE} { font-size: 16px !important; line-height: 1.6 !important; padding: 12px 18px !important; }
 ${RESPONSE_MD} { font-size: 16px; line-height: 1.6; gap: 8px; }
-${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { padding: 12px 18px; }
+${RESPONSE_MD} > :not(hr) { padding: 12px 18px; }
 /* 输入框：两颗按钮 40px，文字 16px；发送键用主题蓝实心圆，图标沿用 dsh 原生的（深色主题用深色图标） */
 [data-composer-card] { padding: 8px !important; }
 [data-composer-card] [class*="_add"], [data-composer-card] [class*="_primary"] { width: 40px !important; height: 40px !important; min-width: 40px !important; backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); transition: transform .15s, background .2s, border-color .2s, box-shadow .2s; }
@@ -2932,8 +3078,8 @@ html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) [data-composer-overl
 }
 html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) [data-composer-overlay] [class*="_menu"] :is([role="listbox"], [role="menu"], [class*="_viewport"]) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
 html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${USER_BUBBLE} { background: #f3f4f6 !important; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid transparent !important; box-shadow: none !important; }
-html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid #0000001a; box-shadow: none; }
-html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6):hover { border-color: #00000029; box-shadow: none; }
+html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${RESPONSE_MD} > :not(hr) { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid #0000001a; box-shadow: none; }
+html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) ${RESPONSE_MD} > :not(hr):hover { border-color: #00000029; box-shadow: none; }
 html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) [data-composer-card] [data-slot="conversation.input.attachments"] [class*="_card"],
 html[data-cc-skin="classic"] body:not([data-ds-dark-theme]) [data-message-attachments] [class*="_fileCard"] {
 	background: #f5f6f7 !important; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid #0000001a !important; box-shadow: none !important;
@@ -2958,7 +3104,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] [data-composer-card], html
 html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-menu, html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-reader,
 html[data-cc-skin="classic"] body[data-ds-dark-theme] [data-composer-overlay] :is([role="listbox"], [role="menu"], [class*="_menu"], [class*="_panel"], [class*="_dialog"]) { background: var(--dsw-static-neutral-bluish-850, rgb(44, 44, 46)) !important; backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgba(255, 255, 255, .12) !important; box-shadow: 0 16px 40px -18px rgba(0, 0, 0, .6) !important; }
 html[data-cc-skin="classic"] body[data-ds-dark-theme] ${USER_BUBBLE} { background: var(--dsw-static-neutral-bluish-850, rgb(44, 44, 46)) !important; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid transparent !important; box-shadow: none !important; }
-html[data-cc-skin="classic"] body[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr, h1, h2, h3, h4, h5, h6) { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid rgba(255, 255, 255, .1); box-shadow: none; }
+html[data-cc-skin="classic"] body[data-ds-dark-theme] ${RESPONSE_MD} > :not(hr) { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid rgba(255, 255, 255, .1); box-shadow: none; }
 html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-av { background: var(--dsw-static-neutral-bluish-800, rgb(53, 54, 56)); border-color: rgba(255, 255, 255, .12); box-shadow: none; color: var(--dsw-static-neutral-bluish-50, rgb(249, 250, 251)); }
 html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn[aria-expanded="true"], html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-icon-btn:hover { background: rgba(255, 255, 255, .08); border-color: transparent; box-shadow: none; }
 `;
@@ -3705,7 +3851,15 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 
 		function HeroMark({ useSessions }) {
 			const state = useRouterState(useSessions);
-			return h(Mascot, { state, height: HERO_HEIGHT, className: "cc-hero-mark" });
+			usePendingTick();
+			const anchorRef = useRef(null);
+			const rect = useCardRect(anchorRef, false);
+			// 新开的模块会话停在空白首页，没有输入框停靠位：引导卡由这里挂到首页输入框上方，吉祥物换到卡片里
+			const guideName = pendingBind?.kind === "module" && guideVisible(pendingBind.name) ? pendingBind.name : null;
+			if (guideName === null) return h(Mascot, { state, height: HERO_HEIGHT, className: "cc-hero-mark" });
+			return h(Fragment, null,
+				h("span", { ref: anchorRef, className: "cc-dock-anchor", "aria-hidden": true }),
+				rect === null ? null : ReactDOM.createPortal(h(GuideCard, { key: guideName, name: guideName, rect }), document.body));
 		}
 
 		// ---- 侧栏「Pod + 模块」与会话头部 ----
@@ -5326,9 +5480,120 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			}, [sessionId, byId, openRouter]);
 		}
 
+		/** 当前会话是哪个内置模块（新开还没发消息的空白会话按等认领的模块算），不是就 null。 */
+		function guideModuleOf(sessionId, byId) {
+			const summary = sessionId == null ? null : byId?.[sessionId];
+			if (summary == null || summary.blank === true) return pendingBind?.kind === "module" ? pendingBind.name : null;
+			if (summary.origin === "subagent") return null;
+			const name = moduleNameOf(summary);
+			return MODULE_CATALOG.some((entry) => entry.name === name) ? name : null;
+		}
+
+		/** 把引导话术接在这张卡片输入框已有草稿后面（textarea 或 contenteditable 都认），由你决定发不发。 */
+		const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+		// 等浏览器把选区变化通知给 Lexical（selectionchange 是异步任务，一帧不一定够），最多等 150ms
+		const selectionSettled = (change) => new Promise((resolve) => {
+			const done = () => {
+				document.removeEventListener("selectionchange", done);
+				clearTimeout(timer);
+				setTimeout(resolve, 0);
+			};
+			const timer = setTimeout(done, 150);
+			document.addEventListener("selectionchange", done);
+			change();
+		});
+		async function fillComposer(card, text) {
+			const input = card?.querySelector("[data-composer-input]");
+			if (input == null) return false;
+			input.focus();
+			if (input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement) {
+				// 走浏览器原生插入，输入框自己的草稿状态才会跟着更新（只改 value 会被受控组件还原）
+				const full = input.value.trim() === "" ? text : `${input.value}\n\n${text}`;
+				input.select();
+				if (!document.execCommand("insertText", false, full)) {
+					Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, full);
+					input.dispatchEvent(new Event("input", { bubbles: true }));
+				}
+			} else {
+				// Lexical 只认光标处插入的不含换行的文字：有草稿就把话术接在末尾，草稿原样不动
+				const hasDraft = (input.textContent ?? "").trim() !== "";
+				// 先让聚焦时恢复的旧选区落定，再把光标放到末尾并等 Lexical 同步，粘贴才不会盖掉之前选中的草稿
+				await selectionSettled(() => {});
+				await selectionSettled(() => {
+					const selection = window.getSelection();
+					selection?.selectAllChildren(input);
+					if (hasDraft) selection?.collapseToEnd();
+				});
+				const insert = hasDraft ? ` ${text}` : text;
+				// 走粘贴：逐字输入会触发 Lexical 的 Markdown 快捷键，`email_*`、`mcp__aihot__` 这类下划线会把整段吃掉
+				const data = new DataTransfer();
+				data.setData("text/plain", insert);
+				const pasted = !input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+				if (!pasted && !document.execCommand("insertText", false, insert)) {
+					input.textContent = hasDraft ? `${input.textContent}${insert}` : text;
+					input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: insert }));
+				}
+				// Lexical 下一帧才把粘贴的文字画进 DOM；没填进去就别把引导标成完成
+				await nextFrame();
+				return (input.textContent ?? "").includes(text.slice(0, 12));
+			}
+			return true;
+		}
+
+		const GUIDE_MASCOT_PX = 120;
+		// 「以后再说」只在这次打开页面期间收起，下次进来还会出现
+		const guideSnoozed = new Set();
+		// 站点存储被浏览器禁用时读 window.localStorage 本身就会抛错
+		const guideStorage = () => {
+			try {
+				return window.localStorage;
+			} catch {
+				return null;
+			}
+		};
+		const guideVisible = (name) => onboardingFor(name) !== null && !guideSnoozed.has(name) && !onboardingDone(guideStorage(), name);
+		function GuideCard({ name, rect }) {
+			const [, bump] = useState(0);
+			const filling = useRef(false);
+			const guide = onboardingFor(name);
+			if (!guideVisible(name)) return null;
+			const finish = () => {
+				markOnboardingDone(guideStorage(), name);
+				guideSnoozed.add(name);
+				bump((n) => n + 1);
+				notifyPending();
+			};
+			const width = Math.min(rect.width, 560);
+			// 矮窗口里先收起吉祥物，再让正文滚动，不把卡片顶出屏幕
+			const room = Math.max(rect.top - 18, 120);
+			const showMascot = room >= GUIDE_MASCOT_PX + 200;
+			return h("section", { className: "cc-guide", role: "dialog", "aria-label": `${name} 新手引导`, style: { left: rect.left, bottom: window.innerHeight - rect.top + 10, width, maxHeight: room } },
+				showMascot && h("span", { className: "cc-guide-mascot", "aria-hidden": true }, h(Mascot, { state: "idle", height: GUIDE_MASCOT_PX })),
+				h("div", { className: "cc-guide-body" },
+					h("div", { className: "cc-guide-title" }, h("b", null, name), ` · 新手引导：${guide.title}`),
+					h("p", { className: "cc-guide-say" }, guide.say),
+					h("ol", { className: "cc-guide-steps" }, guide.steps.map((step, index) => h("li", { key: index }, step))),
+					h("div", { className: "cc-guide-actions" },
+						h("button", { type: "button", className: "cc-guide-go", onClick: () => {
+							if (filling.current) return;
+							filling.current = true;
+							fillComposer(rect.card, guide.prompt).then((filled) => {
+								filling.current = false;
+								if (filled) finish();
+							});
+						} }, "带我设置"),
+						h("button", { type: "button", className: "cc-guide-done", onClick: finish }, "已完成"),
+						h("button", { type: "button", className: "cc-guide-later", onClick: () => {
+							guideSnoozed.add(name);
+							bump((n) => n + 1);
+							notifyPending();
+						} }, "以后再说"))));
+		}
+
 		function DockOverlay({ sessionId, useSessions, useSessionStatus, openWorker, stopWorker, refreshCatalog, openRouter }) {
 			const anchorRef = useRef(null);
 			useAttachmentKeeper(sessionId, anchorRef);
+			usePendingTick();
 			const hasSessions = typeof useSessions === "function";
 			const origin = hasSessions ? useSessions((s) => s.byId?.[sessionId]?.origin) : void 0;
 			const catalog = hasSessions ? useSessions((s) => s.projectionsBySession?.[sessionId]?.values?.subagentCatalog) : void 0;
@@ -5422,7 +5687,9 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			// 气泡起飞与归巢的位置：思考姿势头顶右侧的思考泡泡
 			const perchTop = window.innerHeight - perchStyle.bottom - perchHeight;
 			const home = showPerch ? { x: perchStyle.left + perchWidth * THINK_SPOT.x, y: perchTop + perchHeight * THINK_SPOT.y } : null;
+			const guideName = guideModuleOf(sessionId, byId);
 			const overlay = h(Fragment, null,
+				guideName !== null && items.length === 0 ? h(GuideCard, { key: guideName, name: guideName, rect }) : null,
 				showPerch ? h("span", { ref: perchRef, className: "cc-perch", style: perchStyle }, h(Mascot, { state: perchState, height: perchHeight, fx: true, oopsKey: failedSeen.current.size })) : null,
 				h("div", { className: "cc-bubbles", "aria-live": "polite", style: { left: bubblesLeft, bottom: aboveCard - 2, maxWidth: Math.max(160, rect.left + rect.width - bubblesLeft - 8), "--cc-wk": wkColor } },
 					items.map((item) => h(Bubble, { key: item.id, sessionId, item, live: item.kind === "muse" ? muse.find((task) => task.id === item.taskId) ?? null : item.external ? gemini.find((task) => task.cwd === item.cwd && (task.turns ?? 1) === item.turns) ?? null : null, now, home, openWorker, stopWorker, registerEl, onHome: () => {
@@ -5683,6 +5950,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					ctx.uiWorkspace.startSession();
 					return;
 				}
+				await ensureDir(dir);
 				const created = await ctx.workspaces.create({ path: dir });
 				const workspace = created?.workspace ?? created?.value?.workspace ?? created;
 				const workspaceId = workspace?.workspaceId ?? workspace?.id;

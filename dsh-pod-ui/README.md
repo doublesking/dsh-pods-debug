@@ -12,7 +12,7 @@ dsh plugin --profile <profile> add "github:doublesking/dsh-pods#main&path:/dsh-p
 dsh plugin --profile <profile> add file:/path/to/dsh-pods/dsh-pod-ui
 ```
 
-装上即用：不写任何配置时，主会话和模块都在 `$HOME/work` 下开会话，内置七个模块（Inbox、Todo、Ops、Surf、NAS、Radar、Cinema），Gemini / Muse 外援面板开启（对应状态板文件不存在时面板保持空白）。
+装上即用：不写任何配置时，主会话和模块都在 `$HOME/work` 下开会话，内置五个模块（Inbox、Todo、Ops、Surf、Radar），Gemini / Muse 外援面板开启（对应状态板文件不存在时面板保持空白）。
 
 > 正在运行的实例上执行 `dsh plugin add` 会立刻热加载；生产实例请在服务停着时装，见仓库根目录 README 的部署一节。
 
@@ -23,8 +23,8 @@ dsh plugin --profile <profile> add file:/path/to/dsh-pods/dsh-pod-ui
 | 键 | 默认值 | 说明 |
 | --- | --- | --- |
 | `workDir` | `$HOME/work` | 主会话和没有专属目录的模块在这里开会话；必须是绝对路径 |
-| `modules` | 内置七个模块 | 数组；元素可以是内置模块名（`"Todo"`），也可以是 `{ name, desc?, dir? }`。`dir` 相对 `workDir` 或绝对路径，省略则在 `workDir` 开会话；名字最多 6 个字，最多 12 个 |
-| `externalBoards` | `true` | `false` 关掉 Gemini（`gemini/_board/board.json`）和 Muse（`modules/surf/muse/board.json`）面板；也可写 `{ gemini, muse }` 分别控制 |
+| `modules` | 内置五个模块 | 数组；元素可以是内置模块名（`"Todo"`），也可以是 `{ name, desc?, dir? }`。`dir` 相对 `workDir` 或绝对路径，省略则在 `workDir` 开会话；名字最多 6 个字，最多 12 个 |
+| `externalBoards` | `false` | `true` 打开 Gemini（`gemini/_board/board.json`）和 Muse（`modules/surf/muse/board.json`）面板；也可写 `{ gemini, muse }` 分别控制。装了 AGY 时写 `{ gemini: true }` |
 
 宿主半侧把补全后的配置挂在只读路由 `GET /api/dsh-pod-ui/config`（走 dsh 的连接鉴权），浏览器半侧启动时读一次；读不到时用默认值。
 

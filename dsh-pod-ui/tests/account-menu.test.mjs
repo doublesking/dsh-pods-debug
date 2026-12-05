@@ -162,8 +162,8 @@ test("ownerIdentity: settings name beats the login name, which beats the default
 	const signedIn = { installed: true, authenticated: true, name: "alice" };
 	assert.deepEqual(ownerIdentity("Doubles King", signedIn), { name: "Doubles King", initials: "DK" });
 	assert.deepEqual(ownerIdentity("", signedIn), { name: "alice", initials: "AL" });
-	assert.deepEqual(ownerIdentity("", { installed: true, authenticated: false, name: "alice" }), { name: "Doubles", initials: "DS" });
-	assert.deepEqual(ownerIdentity("", null), { name: "Doubles", initials: "DS" });
+	assert.deepEqual(ownerIdentity("", { installed: true, authenticated: false, name: "alice" }), { name: "Pod User", initials: "PU" });
+	assert.deepEqual(ownerIdentity("", null), { name: "Pod User", initials: "PU" });
 });
 
 test("readerNav: ledger steps by day, memory by list order, ends are null", () => {

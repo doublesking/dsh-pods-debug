@@ -4,7 +4,7 @@
 
 **基于 [DeepSeek Harness (dsh)](https://github.com/deepseek-ai) 的单人智能体工作台：一个 Pod 主会话统筹，一组常驻模块分工，Worker 与外援在沙箱里干活。**
 
-`dsh-pod-ui 1.1.0` · `pod-muse-nudge 0.3.0` · `dsh-auth-gate 0.23.1（补丁）` · `Node.js ≥ 22.19 / 24` · `x86_64 / aarch64`
+`dsh-pod-ui 2.0.0` · `dsh-auth-gate 0.23.1（可选）` · `Node.js ≥ 22.19 / 24` · `x86_64 / aarch64`
 
 </div>
 
@@ -95,13 +95,11 @@ flowchart TB
         POD((Pod 主会话<br/>Router))
         MODS[常驻模块<br/>Inbox · Todo · Ops · Surf · NAS · Radar · Cinema（占位）]
         W[进程内 Worker<br/>并发 ≤ 6，深度 ≤ 2]
-        NUDGE[pod-muse-nudge<br/>Muse 回程提醒]
         MAIL[dsh-email<br/>邮件插件]
         UI --- POD
         POD -->|派活| MODS
         POD -->|派活| W
         MODS --> W
-        NUDGE -.投递固定消息.-> POD
     end
 
     MODS -->|Surf| BR[Pod 浏览器<br/>容器化 Chromium + CDP<br/>nftables 出站围栏]
@@ -118,7 +116,6 @@ flowchart TB
 | dsh 基座 | `dsh-personal.service` | 会话调度、模型路由、子智能体并发、Cordis 插件宿主 |
 | `dsh-pod-ui` | [`dsh-pod-ui/`](dsh-pod-ui/) | Pod 品牌界面、侧栏模块、Worker 气泡、吉祥物、主题、头像菜单、阅读页 |
 | `dsh-auth-gate` | [`deploy/dsh-auth-gate/`](deploy/dsh-auth-gate/) | 公网登录页（锁定 0.23.1，Glow + 中文补丁） |
-| `pod-muse-nudge` | [`pod-muse-nudge/`](pod-muse-nudge/) | Muse 任务去程提醒 Surf、回程提醒 Pod |
 | Gemini 外援 | [`pod-gemini/`](pod-gemini/) | 中转、选模型、断网沙箱、出口代理 |
 | `pod-ops` | [`pod-ops/`](pod-ops/) | 按白名单以 root 执行固定动作 |
 | Pod 浏览器 | [`deploy/browser/`](deploy/browser/) | 带登录态的 Chromium 容器、CDP 边车、出站围栏 |
@@ -157,7 +154,6 @@ Gemini 外援按派单第一行的 `@gemini 档位=…` 选模型：
 | 代码 | Sonnet，中等思考 |
 | 专家 | Opus，高思考 |
 
-`pod-muse-nudge` 只做两件事：主会话放下新的 Muse 契约时，提醒 Surf 去接单；任务到终态且回执落稳后，提醒 Pod 读回执汇报。消息里只放校验过的任务目录名，默认 `dry` 模式只写日志。
 
 ## 记忆与账本
 
@@ -194,7 +190,6 @@ Gemini 外援按派单第一行的 `@gemini 档位=…` 选模型：
 | 路径 | 内容 |
 | --- | --- |
 | [`dsh-pod-ui/`](dsh-pod-ui/) | UI 插件：`src/` 源码，`tools/build.mjs` 构建（把吉祥物 PNG 内嵌进 `lib/client.js`），`tests/` 单测，`preview/` 本地预览页 |
-| [`pod-muse-nudge/`](pod-muse-nudge/) | Muse 提醒插件与单测 |
 | [`pod-gemini/`](pod-gemini/) | Gemini 外援：`run.sh` 入口、`relay.mjs` 中转、`sandbox.sh` 沙箱、`egress-proxy.mjs` 出口代理、单测 |
 | [`pod-ops/`](pod-ops/) | root 白名单执行器 `runner.py` 与 systemd 单元 |
 | [`fence/`](fence/) | auditd 围栏规则 |
@@ -203,16 +198,18 @@ Gemini 外援按派单第一行的 `@gemini 档位=…` 选模型：
 | [`test/`](test/) | 仓库级插件清单一致性检查 |
 | [`docs/`](docs/) | 架构与部署指南、演进脉络、评估与方案文档；`docs/images/` 是本 README 的截图 |
 
-## 安装插件
+## 安装
 
-`dsh-pod-ui` 和 `pod-muse-nudge` 都是标准 dsh 插件包，同一套清单约定（`manifestVersion`、`kind`、`engines`、图标、README、CHANGELOG），装上即用，不写配置就有可用默认值（工作目录 `$HOME/work`）：
+在要跑 dsh 的机器上，以运行 dsh 的用户执行（不需要 root）：
 
 ```bash
-dsh plugin --profile <profile> add "github:doublesking/dsh-pods#main&path:/dsh-pod-ui"
-dsh plugin --profile <profile> add "github:doublesking/dsh-pods#main&path:/pod-muse-nudge"
+git clone https://github.com/doublesking/dsh-pods-debug.git && cd dsh-pods-debug
+bash deploy/install.sh --profile <profile>
 ```
 
-可选配置写在 profile `cordis.patch.yml` 对应行的 `config` 下，见 [dsh-pod-ui/README.md](dsh-pod-ui/README.md#配置) 与 [pod-muse-nudge/README.md](pod-muse-nudge/README.md#配置)。正在运行的实例上 `dsh plugin add` 会立刻热加载，生产实例按下面「部署」一节在服务停着时装。
+脚本装 `dsh-pod-ui` 和五个默认模块（Inbox、Todo、Ops、Surf、Radar），并逐项询问三个可选部件：登录插件 `dsh-auth-gate`、邮件插件 `dsh-email`、AGY（Gemini 外援）。不想被问可以用 `--yes` 加 `--with-auth` / `--with-email` / `--with-agy` 点名；`--dry-run` 只打印要执行的命令。登录插件按补丁版（中文登录页、关闭统计）安装，装时先停 dsh；用纯 http 访问时加 `--auth-http`，并用 `--auth-origin http://地址:端口` 写上浏览器打开 dsh 的地址，否则首次设置会报 untrusted origin。第一次进入每个模块时，吉祥物会给出新手引导（Inbox 连邮箱、Surf 装浏览器、Radar 配 AI HOT MCP 等）。
+
+可选配置写在 profile `cordis.patch.yml` 的 `dsh-pod-ui` 行的 `config` 下，见 [dsh-pod-ui/README.md](dsh-pod-ui/README.md#配置)。正在运行的实例上 `dsh plugin add` 会立刻热加载。
 
 ## 本地构建、测试与预览
 
@@ -225,16 +222,13 @@ node tools/build.mjs
 node --check lib/client.js && node --check lib/index.js && node --check lib/config.js
 node --test tests/*.test.mjs
 
-# pod-muse-nudge
-cd ../pod-muse-nudge && node --test test/*.test.mjs
-
 # pod-gemini
 cd ../pod-gemini && node --check relay.mjs && node --test test/*.test.mjs
 
 # deploy/verify-e2e.sh 只读自检脚本
 cd .. && bash -n deploy/verify-e2e.sh && node --test deploy/test/*.test.mjs
 
-# 插件清单一致性（两个插件包同一套约定）
+# 插件清单一致性
 node --test test/*.test.mjs
 ```
 

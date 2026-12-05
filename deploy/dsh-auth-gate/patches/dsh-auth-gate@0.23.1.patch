@@ -89,10 +89,22 @@ index c4b62cc..28fb8f5 100644
   * 首次配置向导的两个方法（`/auth/setup`：GET 渲染、POST 提交；webserver 的 exact 表按
   * pathname 建键，GET/POST 不能注册成两条路由）。
 diff --git a/lib/host/features/bootstrap/model/respond.js b/lib/host/features/bootstrap/model/respond.js
-index 87ed65e..8cc204d 100644
+index 87ed65e..d42d712 100644
 --- a/lib/host/features/bootstrap/model/respond.js
 +++ b/lib/host/features/bootstrap/model/respond.js
-@@ -24,7 +24,7 @@ export function sendHtml(res, status, html) {
+@@ -14,17 +14,17 @@ export function redirectTo(res, location) {
+     res.writeHead(302, { location });
+     res.end();
+ }
+-/** 渲染 HTML（禁缓存、禁 Referer：与三条重定向出口保持同一纪律）。 */
++/** 渲染 HTML（禁缓存；same-origin：纯 http 下浏览器不发 Sec-Fetch-Site，no-referrer 会让表单 POST 的 Origin 变成 null）。 */
+ export function sendHtml(res, status, html) {
+     res.setHeader("cache-control", "no-store");
+-    res.setHeader("referrer-policy", "no-referrer");
++    res.setHeader("referrer-policy", "same-origin");
+     res.writeHead(status, { "content-type": "text/html; charset=utf-8" });
+     res.end(html);
+ }
  /** 纯文本拒绝（禁缓存）：固定句子，绝不回显请求内容。 */
  export function sendText(res, status, body, headers = {}) {
      res.setHeader("cache-control", "no-store");
@@ -273,9 +285,18 @@ index 9213565..76e1a2a 100644
  /** 401 错凭据：HTML 卡片 + error slot（用户名回填、密码必然为空）。 */
  export function sendInvalidCredentials(res, ctx) {
 diff --git a/lib/host/features/password/ui/password-change.ssr.js b/lib/host/features/password/ui/password-change.ssr.js
-index 887808d..13f4c48 100644
+index 887808d..bac2cef 100644
 --- a/lib/host/features/password/ui/password-change.ssr.js
 +++ b/lib/host/features/password/ui/password-change.ssr.js
+@@ -34,7 +34,7 @@ export function passwordChangePageHtml(notice) {
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+-<meta name="referrer" content="no-referrer">
++<meta name="referrer" content="same-origin">
+ <title>Change password</title>
+ <style>${PAGE_CSS}</style>
+ </head>
 @@ -64,7 +64,7 @@ ${noticeHtml}
  <label for="code">Verification code</label>
  <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Only if two-factor is enabled">
@@ -285,6 +306,34 @@ index 887808d..13f4c48 100644
  <button type="submit">Change password</button>
  </form>
  </main>
+@@ -99,7 +99,7 @@ export function handlePasswordChangePage(deps, req, res) {
+     }
+     res.setHeader("cache-control", "no-store");
+     res.setHeader("pragma", "no-cache");
+-    res.setHeader("referrer-policy", "no-referrer");
++    res.setHeader("referrer-policy", "same-origin");
+     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+     res.end(passwordChangePageHtml(resolveLoginNotice(queryOf(req).get("notice"))));
+ }
+diff --git a/lib/host/shared/guard/http.js b/lib/host/shared/guard/http.js
+index 30e1998..35c3189 100644
+--- a/lib/host/shared/guard/http.js
++++ b/lib/host/shared/guard/http.js
+@@ -10,7 +10,13 @@ export function isNavigationRequest(req) {
+     if (typeof mode === "string" && mode.toLowerCase() === "navigate")
+         return true;
+     const dest = req.headers["sec-fetch-dest"];
+-    return typeof dest === "string" && dest.toLowerCase() === "document";
++    if (typeof dest === "string")
++        return dest.toLowerCase() === "document";
++    // 纯 http（非 localhost）下浏览器不发 Sec-Fetch-*：只认 GET 且 Accept 以 text/html 开头（浏览器地址栏导航的形状）
++    if (typeof mode === "string")
++        return false;
++    const accept = req.headers["accept"];
++    return req.method === "GET" && typeof accept === "string" && accept.startsWith("text/html");
+ }
+ /**
+  * Location 消毒（§6）：只允许站内相对路径（`/` 开头、非 `//`、无反斜杠、无控制符）。
 diff --git a/lib/host/shared/login-page/login-page-assets.js b/lib/host/shared/login-page/login-page-assets.js
 index 5515abf..bfae70c 100644
 --- a/lib/host/shared/login-page/login-page-assets.js
@@ -309,7 +358,7 @@ index 5515abf..bfae70c 100644
 +body::before{content:"";position:fixed;inset:-25%;background:linear-gradient(118deg,transparent 34%,var(--beam) 44%,var(--beam) 50%,transparent 62%);filter:blur(28px);pointer-events:none}
 +.card{position:relative;max-width:23.5rem;padding:2.25rem 2rem 1.75rem;border-radius:32px;text-align:center;background:linear-gradient(180deg,var(--edge),transparent 28%),radial-gradient(120% 55% at 50% 118%,var(--halo),transparent 62%),var(--surface);border:1px solid var(--line);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);box-shadow:0 34px 90px -34px var(--halo),0 1px 0 var(--edge) inset}
 +.head{padding-bottom:.25rem;border-bottom:0}
-+.head::before{content:"";display:block;width:42px;height:42px;margin:0 auto 16px;border-radius:13px;border:1px solid var(--line);background:radial-gradient(circle at 42% 60%,#2F6BFF 0 8px,transparent 8.6px),radial-gradient(circle at 71% 31%,#2F6BFF 0 3.6px,transparent 4.2px),radial-gradient(circle at 75% 67%,#2F6BFF 0 2.6px,transparent 3.2px),var(--field);box-shadow:0 8px 22px -12px var(--halo)}
++.head::before{content:"";display:block;width:52px;height:52px;margin:0 auto 16px;background:radial-gradient(circle at 33% 64%,#2F6BFF 0 16.6px,transparent 17.2px),radial-gradient(circle at 82% 15%,#2F6BFF 0 7.4px,transparent 8px),radial-gradient(circle at 89% 76%,#2F6BFF 0 5.2px,transparent 5.8px);filter:drop-shadow(0 8px 16px var(--halo))}
 +.kicker{font-size:22px;line-height:30px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink)}
 +.host{margin-top:4px;font-size:13px;line-height:20px;font-weight:400;letter-spacing:0;color:var(--muted)}
 +.mark{width:6px;height:6px;margin-right:6px;border-radius:50%;vertical-align:1px}

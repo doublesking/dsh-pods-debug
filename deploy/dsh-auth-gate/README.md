@@ -16,8 +16,9 @@
 | `lib/host/features/password/model/login-notice.js` | 改密后回到登录页的提示文案 |
 | `lib/host/features/bootstrap/model/setup-page.js` | 首次设置向导的文案；不再显示底部的启动配置摘要（模式、用户文件、Cookie Secure、会话有效期） |
 | `lib/host/features/bootstrap/api/setup-endpoint.js` | 首次设置的报错文案改成中文 |
-| `lib/host/features/bootstrap/model/respond.js` | 纯文本报错加 `charset=utf-8`，中文不乱码 |
-| `lib/host/features/password/ui/password-change.ssr.js`、`lib/client.js` | 改密页和设置里「账号安全」的密码规则说明跟着改成 8 位 |
+| `lib/host/features/bootstrap/model/respond.js` | 纯文本报错加 `charset=utf-8`，中文不乱码；首次设置页的 `referrer-policy` 从 `no-referrer` 改成 `same-origin`（纯 http 访问时浏览器不发 `Sec-Fetch-Site`，`no-referrer` 又让表单 POST 的 `Origin` 变成 `null`，建管理员会被拒成 untrusted origin） |
+| `lib/host/shared/guard/http.js` | 纯 http 访问时浏览器不发 `Sec-Fetch-*`：没有这两个头时，GET 且 `Accept` 以 `text/html` 开头也算页面导航，未登录跳登录页，不再停在纯文本 unauthorized（退出登录后就是这种请求） |
+| `lib/host/features/password/ui/password-change.ssr.js`、`lib/client.js` | 改密页和设置里「账号安全」的密码规则说明跟着改成 8 位；改密页同样改成 `same-origin` |
 
 另外，登录页的品牌图标三个圆都改成 Glow 蓝 `#2F6BFF`；页面上只有输入框显示光标、可以选中文字，点卡片其他地方不会再冒出光标。
 

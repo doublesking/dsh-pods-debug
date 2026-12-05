@@ -133,7 +133,7 @@ test('runs the plugin unit tests from a relative REPO_DIR', () => {
     env: { PATH: process.env.PATH, REPO_DIR: '.', NODE_BIN: process.execPath, VERIFY_UNIT: '', VERIFY_PORT: '1', CDP_URL: 'http://127.0.0.1:1/' },
   })
   const tests = r.stdout.split('\n').filter((l) => l.split(' | ')[1] === '3 单元测试')
-  assert.equal(tests.length, 3)
+  assert.equal(tests.length, 2)
   for (const l of tests) assert.match(l, /^PASS .* \d+ 项通过$/)
 })
 

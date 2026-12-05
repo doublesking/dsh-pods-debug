@@ -199,7 +199,7 @@ check_unit_tests() {
 	if [ "${UNIT_TESTS:-1}" = 0 ]; then add SKIP "3 单元测试" "这次不跑（UNIT_TESTS=0）"; return; fi
 	if [ -z "$NODE_BIN" ]; then add FAIL "3 单元测试" "找不到 node"; return; fi
 	local entry name dir glob files out
-	for entry in "dsh-pod-ui|dsh-pod-ui|tests" "pod-muse-nudge|pod-muse-nudge|test" "pod-gemini|pod-gemini|test"; do
+	for entry in "dsh-pod-ui|dsh-pod-ui|tests" "pod-gemini|pod-gemini|test"; do
 		IFS='|' read -r name dir glob <<<"$entry"
 		files=("$REPO_DIR/$dir/$glob"/*.test.mjs)
 		if [ ! -f "${files[0]}" ]; then add SKIP "3 单元测试" "$name：$REPO_DIR 下没有测试"; continue; fi
