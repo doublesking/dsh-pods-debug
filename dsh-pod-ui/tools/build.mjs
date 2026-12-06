@@ -4,15 +4,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { POD_ONBOARDING } from "../src/onboarding.js";
+import { MASCOT_PORTRAITS } from "../src/mascot.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assetsDir = join(root, "assets");
-const required = [
-	...["idle-body", "idle-tail", "idle-blink-eyes", "think-body", "think-tail", "dispatch-body", "dispatch-tail"].map((key) => [key, "png"]),
-	...Object.values(POD_ONBOARDING).map(({ portrait }) => [portrait, "webp"])
-];
-const assets = Object.fromEntries(required.map(([key, format]) => [
-	key, `data:image/${format};base64,${readFileSync(join(assetsDir, `${key}.${format}`)).toString("base64")}`
+const required = new Set([...Object.values(POD_ONBOARDING).map(({ portrait }) => portrait), ...Object.values(MASCOT_PORTRAITS)]);
+const assets = Object.fromEntries(Array.from(required, (key) => [
+	key, `data:image/webp;base64,${readFileSync(join(assetsDir, `${key}.webp`)).toString("base64")}`
 ]));
 
 function stripEsmExports(code) {
@@ -27,6 +25,7 @@ const bundledAccountMenu = stripEsmExports(readFileSync(join(root, "src", "accou
 const bundledConfig = stripEsmExports(readFileSync(join(root, "lib", "config.js"), "utf8"));
 const bundledMarkdown = stripEsmExports(readFileSync(join(root, "src", "markdown-lite.js"), "utf8"));
 const bundledOnboarding = stripEsmExports(readFileSync(join(root, "src", "onboarding.js"), "utf8"));
+const bundledMascot = stripEsmExports(readFileSync(join(root, "src", "mascot.js"), "utf8"));
 
 const source = readFileSync(join(root, "src", "client.src.js"), "utf8");
 if (source.split("/*__ASSETS__*/").length !== 2) throw new Error("expected exactly one /*__ASSETS__*/ placeholder");
@@ -36,6 +35,7 @@ if (source.split("/*__ACCOUNT_MENU__*/").length !== 2) throw new Error("expected
 if (source.split("/*__POD_CONFIG__*/").length !== 2) throw new Error("expected exactly one /*__POD_CONFIG__*/ placeholder");
 if (source.split("/*__MARKDOWN_LITE__*/").length !== 2) throw new Error("expected exactly one /*__MARKDOWN_LITE__*/ placeholder");
 if (source.split("/*__ONBOARDING__*/").length !== 2) throw new Error("expected exactly one /*__ONBOARDING__*/ placeholder");
+if (source.split("/*__MASCOT__*/").length !== 2) throw new Error("expected exactly one /*__MASCOT__*/ placeholder");
 
 const out = source
 	.replace("/*__ASSETS__*/", JSON.stringify(assets))
@@ -44,6 +44,7 @@ const out = source
 	.replace("/*__ACCOUNT_MENU__*/", () => bundledAccountMenu)
 	.replace("/*__MARKDOWN_LITE__*/", () => bundledMarkdown)
 	.replace("/*__ONBOARDING__*/", () => bundledOnboarding)
+	.replace("/*__MASCOT__*/", () => bundledMascot)
 	.replace("/*__POD_CONFIG__*/", () => bundledConfig);
 
 writeFileSync(join(root, "lib", "client.js"), out);

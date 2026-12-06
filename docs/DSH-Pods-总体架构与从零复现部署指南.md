@@ -103,17 +103,10 @@
 
 ### 3.3 吉祥物素材打包清单 (`dsh-pod-ui/assets/`)
 
-构建脚本 `tools/build.mjs` 会将 7 张透明底 PNG（`276x312` 基准比例）以 Base64 Data URI 内嵌至 `lib/client.js`，实现无外部静态依赖打包：
+构建脚本 `tools/build.mjs` 将星铃的透明 WebP 立绘以 Base64 Data URI 内嵌至 `lib/client.js`，不依赖外部静态资源。透明 PNG 原图保存在 `assets-src/`。
 
-| 资产文件名 | 姿态类型与状态描述 | 偏移控制与锚点定位 (Pivot) |
-| --- | --- | --- |
-| `idle-body.png` | 待命/静止基础身体 | `POSE_DY -0.9%`, `pivot 72.2% 74.07%` |
-| `idle-tail.png` | 待命状态尾巴动画 | 与身体配合实现呼吸微动效果 |
-| `idle-blink-eyes.png` | 待命随机眨眼图层 | `position: absolute; left: 26.81%; top: 28.21%` |
-| `think-body.png` | 深度思考状态身体 | `POSE_DY +28.9%`, `pivot 81.0% 53.39%` |
-| `think-tail.png` | 思考状态尾巴动画 | 随思考节奏进行摆动 |
-| `dispatch-body.png` | 派发/任务执行身体 | `POSE_DY +11.6%`, `pivot 86.1% 60.12%` |
-| `dispatch-tail.png` | 派发状态尾巴动画 | 保持高频任务响应态 |
+- `src/mascot.js` 定义会话首页与输入框旁的姿态：待机比心、托腮思考、吃饭团、欢呼、气鼓鼓、害羞、惊醒、晕眩与睡觉。
+- `src/onboarding.js` 定义各模块的引导立绘：Inbox 挥手、Todo 竖拇指、Ops 托腮、Surf 用笔记本、Radar 欢呼。同一张立绘只打包一次。
 
 ---
 

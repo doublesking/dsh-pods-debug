@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
 /*__ACCOUNT_MENU__*/
 /*__MARKDOWN_LITE__*/
 /*__ONBOARDING__*/
+/*__MASCOT__*/
 		// 浅色皮肤（glow / classic）存在本机，挂在 <html data-cc-skin> 上；只有经典白需要这个属性
 		const SKIN_KEY = "cc-skin";
 		const skinStore = (() => {
@@ -398,8 +399,9 @@ window.__ModuleLoader__.load({
 		}
 		const CARD_POLL_MS = 1000;
 		const CARD_ONE_LINE_PX = 56; // 单行输入框卡片的高度（两颗 40px 按钮 + 上下各 8px 内边距）
-		const MASCOT_ASPECT = 276 / 312;
+		const MASCOT_ASPECT = 1.12;
 		const PERCH_HEIGHT = 146;
+		const MIN_PERCH_HEIGHT = 112;
 		const BRAND_GLYPH = 30;
 		const HERO_HEIGHT = 132;
 		// 侧栏模块列表：最多列这么多个
@@ -433,13 +435,6 @@ window.__ModuleLoader__.load({
 		const REVEAL_IDLE_POLL_MS = 300;
 		const REVEAL_IDLE_MS = 6000; // 这么久没有新段，就认为回复写完了
 		const MOUNT_BATCH = 4; // 一次回调新增超过这么多条流水项，视为整页/切会话挂载，不做揭示
-
-		// 三个状态各取一张参考图；鲸尾单独一层绕根部摆动，待机另有眨眼条。
-		const POSES = [
-			{ key: "idle", body: ASSETS["idle-body"], tail: ASSETS["idle-tail"], blink: ASSETS["idle-blink-eyes"], pivot: "72.2% 74.07%" },
-			{ key: "thinking", body: ASSETS["think-body"], tail: ASSETS["think-tail"], blink: null, pivot: "81.0% 53.39%" },
-			{ key: "dispatch", body: ASSETS["dispatch-body"], tail: ASSETS["dispatch-tail"], blink: null, pivot: "86.1% 60.12%" }
-		];
 
 		// 只有这几处得认文案（dsh 没给别的标记），dsh 只有中、英两套文案，两种都列上
 		const TEXT = {
@@ -631,23 +626,22 @@ div:has(> [data-schedule-reminder-entry]), [data-slot="conversation.session.head
 	${NATIVE.turnNav}:hover, ${NATIVE.turnNav}:focus-within { opacity: 1; }
 }
 
-.cc-fish {
-	position: relative; display: inline-block; aspect-ratio: 276 / 312; vertical-align: middle; flex: none;
+.cc-mascot {
+	position: relative; display: inline-block; flex: none; vertical-align: middle;
+	transform-origin: 50% 95%; -webkit-user-select: none; user-select: none;
 	filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
 }
-[data-ds-dark-theme] .cc-fish { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .55)); }
-.cc-pose { position: absolute; inset: 0; opacity: 0; transition: opacity .2s; transform-origin: 50% 95%; }
-.cc-pose img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
-.cc-pose .cc-tail { transform-origin: var(--cc-pivot); animation: cc-wag 2.4s ease-in-out infinite; }
-.cc-pose .cc-blink { inset: auto; left: 26.81%; top: 28.21%; width: 27.54%; height: 8.97%; opacity: 0; animation: cc-blink 4.6s infinite; }
-.cc-fish[data-cc-state="idle"] .cc-pose-idle,
-.cc-fish[data-cc-state="thinking"] .cc-pose-thinking,
-.cc-fish[data-cc-state="dispatch"] .cc-pose-dispatch { opacity: 1; }
-.cc-fish[data-cc-state="idle"] .cc-pose-idle { animation: cc-breathe 3.2s ease-in-out infinite; }
-.cc-fish[data-cc-state="thinking"] .cc-pose-thinking { animation: cc-ponder 2.4s ease-in-out infinite; }
-.cc-fish[data-cc-state="dispatch"] .cc-pose-dispatch { animation: cc-hop .55s ease-in-out infinite; }
-.cc-pose-thinking .cc-tail { animation-duration: 1.6s; }
-.cc-pose-dispatch .cc-tail { animation-duration: .6s; }
+[data-ds-dark-theme] .cc-mascot { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .55)); }
+.cc-pose {
+	position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom;
+	opacity: 0; transition: opacity .2s; transform-origin: 50% 95%; pointer-events: none;
+}
+.cc-pose[data-active] { opacity: 1; }
+.cc-pose-idle[data-active] { animation: cc-breathe 3.2s ease-in-out infinite; }
+.cc-pose-sleep[data-active] { animation: cc-breathe 5.4s ease-in-out infinite; }
+.cc-pose-thinking[data-active] { animation: cc-ponder 2.4s ease-in-out infinite; }
+.cc-pose-eat[data-active], .cc-pose-happy[data-active] { animation: cc-hop .55s ease-in-out 2; }
+.cc-pose-surprise[data-active] { animation: cc-hop .55s ease-in-out; }
 
 /* Pod 字形：大圆是 Router，两个小圆是 Worker。平时静止，只在状态变化时动。 */
 .cc-pod { display: block; flex: none; overflow: visible; color: #4d6bfe; fill: currentColor; }
@@ -1424,8 +1418,6 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-find-scopes button[ari
 @keyframes cc-breathe { 50% { transform: translateY(-1%) scale(1.006, .994); } }
 @keyframes cc-ponder { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
 @keyframes cc-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-4%) scale(.98, 1.02); } 60% { transform: scale(1.02, .98); } }
-@keyframes cc-blink { 0%, 93%, 98%, 100% { opacity: 0; } 94.5%, 96.5% { opacity: 1; } }
-@keyframes cc-wag { 50% { transform: rotate(-8deg); } }
 @keyframes cc-pod-orbit { from { transform: rotate(-12deg); } to { transform: rotate(10deg); } }
 @keyframes cc-pod-bud { 0% { transform: translate(0, 0) scale(.3); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(30px, -30px) scale(.9); opacity: 0; } }
 @keyframes cc-pod-merge { 0% { transform: none; } 100% { transform: translate(-24px, 20px) scale(.4); opacity: 0; } }
@@ -1658,35 +1650,15 @@ html[data-cc-keyboard], html[data-cc-keyboard] body { height: var(--cc-vvh) !imp
 	[data-composer-card] [data-input-scroll] { scrollbar-width: none; }
 	[data-composer-card] [data-input-scroll]::-webkit-scrollbar { display: none; }
 }
-/* ── 吉祥物（按 polish-a 原型）：重新上色的立绘；三个姿势站在同一条地面线上；形态 idle / eat（干饭）/ thinking / oops（冒汗）；表情叠在待命姿势上 ── */
-.cc-fish { transform-origin: 50% 95%; -webkit-user-select: none; user-select: none; }
-.cc-fish img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
-.cc-pose { top: var(--cc-dy, 0%); bottom: calc(-1 * var(--cc-dy, 0%)); }
-/* 尾巴不摆；眨眼由脚本随机触发，不用固定周期的动画 */
-.cc-pose .cc-tail, .cc-pose .cc-blink { animation: none !important; }
-.cc-fish[data-cc-state="eat"] .cc-pose-dispatch { opacity: 1; animation: cc-hop .55s ease-in-out infinite; }
-.cc-fish[data-cc-state="oops"] .cc-pose-idle { opacity: 1; animation: cc-breathe 3.2s ease-in-out infinite; }
-.cc-fish.cc-sleep .cc-pose-idle { animation-duration: 5.4s; }
-.cc-pose > svg.cc-xpr { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.cc-xpr .sweat { opacity: 0; transition: opacity .25s; }
-.cc-fish[data-cc-state="oops"] .cc-xpr .sweat { opacity: 1; }
-.cc-xpr .sweat path, .cc-xpr .think2 circle, .cc-xpr .vein { transform-box: fill-box; transform-origin: center; }
-.cc-xpr .sweat path { animation: cc-sweat 1.8s ease-in infinite; }
-.cc-xpr .think2 circle { animation: cc-td 1.4s ease-in-out infinite; }
-.cc-xpr .think2 circle:nth-child(2) { animation-delay: .2s; }
-.cc-xpr .think2 circle:nth-child(3) { animation-delay: .4s; }
-.cc-xpr .vein { animation: cc-vein .55s ease-in-out infinite; }
-@keyframes cc-td { 50% { opacity: .35; } }
-@keyframes cc-sweat { 0% { transform: translateY(-4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(16px); opacity: 0; } }
-@keyframes cc-vein { 50% { transform: scale(1.22); } }
-/* 输入框旁的那只可以点（敏感部位连点会生气）；脚下一个淡淡的影子代替整体投影 */
+/* 输入框旁的星铃可以点击换表情。 */
 .cc-perch { filter: none; }
-.cc-perch .cc-fish { pointer-events: auto; cursor: pointer; transition: filter .2s; }
-.cc-perch .cc-fish:hover { filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) brightness(1.04); }
-[data-ds-dark-theme] .cc-perch .cc-fish:hover { filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .62)) brightness(1.05); }
+.cc-perch .cc-mascot { pointer-events: auto; cursor: pointer; padding: 0; border: 0; background: none; transition: filter .2s; }
+.cc-perch .cc-mascot:hover { filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) brightness(1.04); }
+[data-ds-dark-theme] .cc-perch .cc-mascot:hover { filter: drop-shadow(0 6px 16px rgba(0, 0, 0, .62)) brightness(1.05); }
 .cc-perch::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: -2px; height: 10px; border-radius: 50%; background: radial-gradient(closest-side, rgba(47, 69, 200, .22), transparent); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-	.cc-fish *, .cc-xpr *, .cc-pod *, .cc-av *, .cc-av::after, .cc-bubble, .cc-bubble *, .cc-unread, .cc-menu, [data-chat-flow]::after, [data-cc-enter], [data-cc-revealing] > * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+	.cc-mascot *, .cc-pod *, .cc-av *, .cc-av::after, .cc-bubble, .cc-bubble *, .cc-unread, .cc-menu, [data-chat-flow]::after, [data-cc-enter], [data-cc-revealing] > * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+	.cc-pose { transition: none; }
 }
 /* 经典白：Glow 之前的 dsh 原生白天配色（数值取自 dsh 自带的浅色主题）。只在浅色下生效，深色仍是 Glow 深色；
    布局、字体和 Pod 的功能都不变，只去掉暖灰底色、微光、磨砂和彩色描边 */
@@ -1877,291 +1849,60 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				h("circle", { className: "cc-pod-s2", cx: 53, cy: 39, r: 4.5 })));
 		}
 
-		// ---- 吉祥物的表情和互动（按 ui-prototype/polish-a.html）----
-		// 三个姿势的画布底部留白不一样；量出每张图可见部分的最低点，统一站在地面线（输入框下沿）上。数值是用重新上色后的立绘算出来的：dy% = (0.975 − 最低点) × 100
-		const POSE_DY = { idle: -0.9, thinking: 28.9, dispatch: 11.6 };
-		// 表情叠在待命姿势上（276×312 的立绘坐标系）：脸颊、害羞、星星、惊讶、冒汗、生气、犯困
-		const IDLE_FX = '<g class="cheeks" opacity="0"><ellipse cx="84" cy="116" rx="11" ry="6.5" fill="#ff8fa3"/><ellipse cx="133" cy="116" rx="11" ry="6.5" fill="#ff8fa3"/></g>'
-			+ '<g class="shyx" opacity="0"><ellipse cx="84" cy="116" rx="11" ry="6.5" fill="#ff7f96" opacity=".6"/><ellipse cx="133" cy="116" rx="11" ry="6.5" fill="#ff7f96" opacity=".6"/><path d="M77 111l3 8M81.5 110l3 8M86 110l3 8M127 110l3 8M131.5 110l3 8M136 110l3 8" stroke="#ff6f8a" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M79 89.5H105V99Q92 103 79 99Z" fill="#f7e4de"/><path d="M124 89.5H154V99Q139 103 124 99Z" fill="#f7e4de"/><path d="M79 99Q92 104 105 99M124 99Q139 104 154 99" stroke="#161e64" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="106" cy="118" rx="12" ry="7" fill="#f7e4de"/><path d="M99 119q3.5-3.2 7 0t7 0" stroke="#8a5560" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>'
-			+ '<g class="spark s1" opacity="0" transform="translate(212 66)"><path d="M0-9L2.6-2.6L9 0L2.6 2.6L0 9L-2.6 2.6L-9 0L-2.6-2.6Z" fill="#6f8bff"/></g>'
-			+ '<g class="spark s2" opacity="0" transform="translate(40 80)"><path d="M0-7L2-2L7 0L2 2L0 7L-2 2L-7 0L-2-2Z" fill="#8fa5ff"/></g>'
-			+ '<g class="bang" opacity="0" transform="translate(176 30)"><rect x="-3.4" y="-18" width="6.8" height="17" rx="3.4" fill="#4d6bfe"/><circle cy="6" r="3.8" fill="#4d6bfe"/></g>'
-			+ '<g class="sweat"><path d="M160 82C165 90 166 96 160 100C154 96 155 90 160 82Z" fill="#9fd6ff" stroke="#6fb4f2" stroke-width="1.5"/></g>'
-			+ '<g class="mad" opacity="0"><ellipse cx="84" cy="116" rx="11" ry="6.5" fill="#ff5f7a" opacity=".65"/><ellipse cx="133" cy="116" rx="11" ry="6.5" fill="#ff5f7a" opacity=".65"/><path d="M79 89.5H105V102L79 92Z" fill="#f7e4de"/><path d="M124 89.5H154V92L124 102Z" fill="#f7e4de"/><path d="M78 92L105 102.5M154 92L124 102.5" stroke="#161e64" stroke-width="3.4" stroke-linecap="round"/><ellipse cx="106" cy="118" rx="12" ry="7" fill="#f7e4de"/><path d="M99 121.5Q106 114.5 113 121.5" stroke="#8a4150" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
-			+ '<g transform="translate(192 62)"><g class="vein"><path d="M-9-3Q-3-3-3-9M9-3Q3-3 3-9M-9 3Q-3 3-3 9M9 3Q3 3 3 9" stroke="#ff5a6e" stroke-width="3.4" fill="none" stroke-linecap="round"/></g></g></g>'
-			+ '<g class="zz" opacity="0"><text x="150" y="44" font-size="24" font-weight="700" fill="#6f8bff" font-family="sans-serif">z</text><text x="172" y="26" font-size="17" font-weight="700" fill="#8fa5ff" font-family="sans-serif">z</text></g>';
-		// 思考姿势头顶右侧的三颗思考泡泡：Worker 气泡完成后飞回的就是这里（THINK_SPOT 是它在立绘里的中心）
-		const THINK_FX = '<g class="think2"><circle cx="208" cy="80" r="3.6" fill="#4d6bfe" opacity=".5"/><circle cx="224" cy="60" r="5" fill="#4d6bfe" opacity=".7"/><circle cx="242" cy="36" r="7" fill="#4d6bfe"/></g>';
-		const THINK_SPOT = { x: 226 / 276, y: 58 / 312 + POSE_DY.thinking / 100 };
-		// 点击命中区（立绘坐标）：耳朵、脸颊、胸口、尾巴算「敏感部位」。这些坐标是按立绘估的，上线后要点一遍确认
-		const HIT_REGIONS = [
-			["ear", (x, y) => (x > 26 && x < 76 && y > 106 && y < 142) || (x > 186 && x < 232 && y > 104 && y < 142)],
-			["cheek", (x, y) => Math.hypot(x - 84, y - 117) < 14 || Math.hypot(x - 133, y - 117) < 14],
-			["chest", (x, y) => x > 92 && x < 132 && y > 176 && y < 206],
-			["tail", (x, y) => x > 186 && x < 242 && y > 196 && y < 292]
-		];
-		const CLICK_SEQUENCE = ["shy", "happy", "angry"]; // 连点吉祥物：先害羞，再高兴，最后生气
-		const SLEEP_AFTER_MS = 28000;
+		function Mascot({ state, height, className, interactive = false, oopsKey }) {
+			const [view, setView] = useState(() => initialMascot(state));
+			const lastOops = useRef(oopsKey);
+			const transition = (action) => setView((current) => mascotTransition(current, action));
 
-		/**
-		 * 给一个 .cc-fish 装上表情、小动作、眨眼和点击互动；返回 { happy, dispose }。
-		 * 表情都是在待命姿势上叠的 SVG 层，用 Web Animations 播放；只在待命（data-cc-state="idle"）时才自己动。
-		 */
-		function mountMascotFx(root) {
-			const idle = root.querySelector(".cc-pose-idle");
-			const q = (selector) => idle.querySelector(selector);
-			const blinks = () => root.querySelectorAll(".cc-pose-idle .cc-blink");
-			const form = () => root.getAttribute("data-cc-state");
-			const timers = [];
-			let sleeping = false;
-			let holding = false;
-			let lastAct = Date.now();
-			let zAnimation = null;
-			let woke = false;
-			let sequenceIndex = 0;
-			let sequenceAt = 0;
-			let pokes = [];
-			const later = (fn, ms) => {
-				const timer = setTimeout(fn, ms);
-				timers.push(timer);
-				return timer;
-			};
-			const fade = (el, keys, options) => el && el.animate(keys, { fill: "none", easing: "ease-out", ...options });
-			const blinkOnce = (ms) => blinks().forEach((b) => b.animate([{ opacity: 0 }, { opacity: 1, offset: 0.38 }, { opacity: 1, offset: 0.56 }, { opacity: 0 }], { duration: ms, easing: "ease-in-out" }));
-			const holdEyes = (ms) => {
-				holding = true;
-				blinks().forEach((b) => b.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: ms, easing: "ease-in-out" }));
-				later(() => { holding = false; }, ms);
-			};
-			const sparkle = (selector, delay) => {
-				const el = q(selector);
-				if (el === null) return;
-				const base = el.getAttribute("transform");
-				el.animate([
-					{ opacity: 0, transform: `${base} scale(.2) rotate(-40deg)` },
-					{ opacity: 1, transform: `${base} scale(1.15) rotate(0deg)`, offset: 0.4 },
-					{ opacity: 0, transform: `${base} scale(.6) rotate(40deg)` }
-				], { duration: 1100, delay, easing: "ease-out" });
-			};
-			const bounce = () => root.animate([{ transform: "none" }, { transform: "translateY(-5%) scale(.99,1.02)", offset: 0.25 }, { transform: "none", offset: 0.5 }, { transform: "translateY(-3%) scale(.995,1.01)", offset: 0.72 }, { transform: "none" }], { duration: 900, easing: "ease-in-out" });
-			const acts = {
-				tilt: () => root.animate([{ transform: "none" }, { transform: "rotate(-2.2deg) translateX(-1%)", offset: 0.4 }, { transform: "rotate(1.6deg)", offset: 0.75 }, { transform: "none" }], { duration: 1500, easing: "ease-in-out" }),
-				bounce,
-				stretch: () => root.animate([{ transform: "none" }, { transform: "scale(1.015,1.04) translateY(-1.2%)", offset: 0.45 }, { transform: "none" }], { duration: 1700, easing: "ease-in-out" }),
-				look: () => {
-					root.animate([{ transform: "none" }, { transform: "translateX(2.4%) rotate(1deg)", offset: 0.3 }, { transform: "translateX(2.4%) rotate(1deg)", offset: 0.55 }, { transform: "translateX(-1.6%) rotate(-1deg)", offset: 0.8 }, { transform: "none" }], { duration: 2300, easing: "ease-in-out" });
-					later(() => blinkOnce(140), 1500);
-				}
-			};
-			const actNames = Object.keys(acts);
-			let lastActName = "";
-			const canIdle = () => !document.hidden && !sleeping && form() === "idle";
-			// 小动作隔一会儿来一个，眨眼随机：偶尔连眨、偶尔慢眨
-			const microLoop = () => later(() => {
-				if (canIdle() && !holding) {
-					let name;
-					do name = actNames[Math.floor(Math.random() * actNames.length)];
-					while (name === lastActName);
-					lastActName = name;
-					acts[name]();
-				}
-				microLoop();
-			}, 7000 + Math.random() * 7500);
-			const blinkLoop = () => later(() => {
-				if (canIdle() && !holding) {
-					const r = Math.random();
-					if (r < 0.18) {
-						blinkOnce(130);
-						later(() => blinkOnce(130), 240);
-					} else if (r < 0.27) blinkOnce(430);
-					else blinkOnce(150);
-				}
-				blinkLoop();
-			}, 2300 + Math.random() * 4400);
-			const mx = {
-				happy(light) {
-					lastAct = Date.now();
-					if (sleeping) return;
-					holdEyes(light ? 520 : 950);
-					fade(q(".cheeks"), [{ opacity: 0 }, { opacity: 0.6, offset: 0.25 }, { opacity: 0.6, offset: 0.75 }, { opacity: 0 }], { duration: light ? 900 : 1500 });
-					sparkle(".s1", 150);
-					if (!light) {
-						sparkle(".s2", 420);
-						later(bounce, 200);
-					}
-				},
-				shy() {
-					lastAct = Date.now();
-					if (sleeping) return;
-					fade(q(".shyx"), [{ opacity: 0 }, { opacity: 1, offset: 0.22 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }], { duration: 2200 });
-					root.animate([{ transform: "none" }, { transform: "rotate(2.6deg) translateX(1%)", offset: 0.35 }, { transform: "rotate(2.6deg) translateX(1%)", offset: 0.75 }, { transform: "none" }], { duration: 2200, easing: "ease-in-out" });
-				},
-				surprise() {
-					fade(q(".bang"), [
-						{ opacity: 0, transform: "translate(176px,38px) scale(.3)" }, { opacity: 1, transform: "translate(176px,24px) scale(1.15)", offset: 0.3 },
-						{ opacity: 1, transform: "translate(176px,28px) scale(1)", offset: 0.75 }, { opacity: 0, transform: "translate(176px,24px) scale(1)" }
-					], { duration: 1100 });
-					root.animate([{ transform: "none" }, { transform: "translateY(-7%) scale(.98,1.04)", offset: 0.28 }, { transform: "translateY(0) scale(1.03,.97)", offset: 0.5 }, { transform: "none" }], { duration: 620, easing: "cubic-bezier(.2,.8,.2,1)" });
-				},
-				angry() {
-					lastAct = Date.now();
-					if (sleeping) return;
-					fade(q(".mad"), [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { duration: 2800 });
-					root.animate([{ transform: "none" }, { transform: "translateX(-1.6%)", offset: 0.08 }, { transform: "translateX(1.6%)", offset: 0.16 }, { transform: "translateX(-1.2%)", offset: 0.24 }, { transform: "translateX(1.2%)", offset: 0.32 }, { transform: "none", offset: 0.4 }, { transform: "none" }], { duration: 2800, easing: "ease-in-out" });
-				},
-				sleep() {
-					if (sleeping) return;
-					sleeping = true;
-					root.classList.add("cc-sleep");
-					blinkOnce(900);
-					later(() => {
-						if (!sleeping) return;
-						blinks().forEach((b) => { b.style.opacity = 1; });
-						zAnimation = q(".zz").animate([{ opacity: 0, transform: "translate(0,10px)" }, { opacity: 0.9, offset: 0.35 }, { opacity: 0, transform: "translate(10px,-14px)" }], { duration: 2600, iterations: Infinity, easing: "ease-out" });
-					}, 1000);
-				},
-				wake() {
-					lastAct = Date.now();
-					if (!sleeping) return;
-					sleeping = false;
-					root.classList.remove("cc-sleep");
-					zAnimation?.cancel();
-					zAnimation = null;
-					blinks().forEach((b) => { b.style.opacity = ""; });
-					mx.surprise();
-				}
-			};
-			// 点击：敏感部位（耳朵、脸颊、胸口）连点 3 下、尾巴连点 2 下会生气，点一下害羞；其他地方连点是 害羞 → 高兴 → 生气
-			const hitRegion = (event) => {
-				if (form() !== "idle") return null;
-				const r = root.getBoundingClientRect();
-				const x = ((event.clientX - r.left) / r.width) * 276;
-				const y = ((event.clientY - r.top) / r.height - POSE_DY.idle / 100) * 312;
-				return HIT_REGIONS.find(([, inside]) => inside(x, y))?.[0] ?? null;
-			};
-			const onClick = (event) => {
-				if (woke) {
-					woke = false;
-					return;
-				}
-				const now = Date.now();
-				const region = hitRegion(event);
-				if (now - sequenceAt > 3000) sequenceIndex = 0;
-				sequenceAt = now;
-				if (region !== null) {
-					pokes = pokes.filter((t) => now - t < 2500);
-					pokes.push(now);
-					if (pokes.length >= (region === "tail" ? 2 : 3)) {
-						pokes = [];
-						sequenceIndex = 0;
-						mx.angry();
-						return;
-					}
-					mx.shy();
-					return;
-				}
-				pokes = [];
-				const name = CLICK_SEQUENCE[sequenceIndex % CLICK_SEQUENCE.length];
-				sequenceIndex = name === "angry" ? 0 : sequenceIndex + 1;
-				mx[name]();
-			};
-			// 页面上有任何操作都算「没睡着」；睡着时第一下点击只用来叫醒，不触发表情
-			const onActivity = () => {
-				lastAct = Date.now();
-				if (sleeping) {
-					woke = true;
-					setTimeout(() => { woke = false; }, 400);
-				}
-				mx.wake();
-			};
-			const onDragStart = (event) => event.preventDefault();
-			root.addEventListener("click", onClick);
-			root.addEventListener("dragstart", onDragStart);
-			for (const name of ["pointerdown", "keydown"]) window.addEventListener(name, onActivity, { capture: true });
-			blinkLoop();
-			microLoop();
-			const sleepTimer = setInterval(() => {
-				if (canIdle() && Date.now() - lastAct > SLEEP_AFTER_MS) mx.sleep();
-			}, 4000);
-			return {
-				happy: () => mx.happy(),
-				wake: () => mx.wake(),
-				// 干饭 / 思考时睡着的要先醒；在这些形态里眼睛不用强制闭上
-				syncEyes: () => blinks().forEach((b) => { b.style.opacity = sleeping ? 1 : ""; }),
-				dispose() {
-					root.removeEventListener("click", onClick);
-					root.removeEventListener("dragstart", onDragStart);
-					for (const name of ["pointerdown", "keydown"]) window.removeEventListener(name, onActivity, { capture: true });
-					clearInterval(sleepTimer);
-					for (const timer of timers) clearTimeout(timer);
-					zAnimation?.cancel();
-				}
-			};
-		}
-
-		const EAT_MS = 1300; // 任务开始：先干饭这么久，再换成思考
-		const OOPS_MS = 4900; // 出错：冒汗这么久
-
-		/**
-		 * 分层的吉祥物，`state` 选姿势。fx 为真（输入框旁的那只）时带表情和互动：
-		 * 任务开始 → 干饭（eat）→ 思考，直到任务结束 → 回到待命并高兴；oopsKey 变化 → 冒汗（出错）。
-		 */
-		function Mascot({ state, height, className, onClick, title, fx, oopsKey }) {
-			const ref = useRef(null);
-			const ctl = useRef(null);
-			const [form, setForm] = useState(fx ? (state === "idle" ? "idle" : "thinking") : state);
-			const previous = useRef(state);
-			const formTimer = useRef(0);
 			useEffect(() => {
-				if (!fx || REDUCED_MOTION) return void 0;
-				ctl.current = mountMascotFx(ref.current);
-				return () => {
-					ctl.current.dispose();
-					ctl.current = null;
-					clearTimeout(formTimer.current);
+				if (interactive) transition({ type: "status", status: state });
+			}, [interactive, state]);
+			useEffect(() => {
+				if (interactive && oopsKey !== lastOops.current) transition({ type: "error" });
+				lastOops.current = oopsKey;
+			}, [interactive, oopsKey]);
+			useEffect(() => {
+				const duration = MASCOT_POSE_MS[view.pose];
+				if (!interactive || duration === void 0) return;
+				const timer = setTimeout(() => {
+					setView((current) => current === view ? mascotTransition(current, { type: "timeout", pose: view.pose }) : current);
+				}, duration);
+				return () => clearTimeout(timer);
+			}, [interactive, view]);
+			useEffect(() => {
+				if (!interactive || (view.pose !== "idle" && view.pose !== "sleep")) return;
+				let timer;
+				const activity = () => {
+					clearTimeout(timer);
+					if (view.pose === "sleep") {
+						if (!document.hidden) transition({ type: "activity" });
+					} else if (!document.hidden) {
+						timer = setTimeout(() => transition({ type: "sleep" }), MASCOT_SLEEP_MS);
+					}
 				};
-			}, [fx]);
-			useEffect(() => {
-				if (!fx) return;
-				const was = previous.current;
-				previous.current = state;
-				if (was === state) return;
-				if (was === "idle") {
-					ctl.current?.wake();
-					clearTimeout(formTimer.current);
-					setForm("eat");
-					formTimer.current = setTimeout(() => setForm("thinking"), EAT_MS);
-				} else if (state === "idle") {
-					clearTimeout(formTimer.current);
-					setForm("idle");
-					ctl.current?.happy();
-				}
-			}, [state, fx]);
-			const firstOops = useRef(oopsKey);
-			useEffect(() => {
-				if (!fx || oopsKey === firstOops.current) return void 0;
-				clearTimeout(formTimer.current);
-				setForm("oops");
-				ref.current?.animate([{ transform: "none" }, { transform: "rotate(-2.4deg) translateY(1%) scale(.985)", offset: 0.3 }, { transform: "rotate(-2.4deg) translateY(1%) scale(.985)", offset: 0.8 }, { transform: "none" }], { duration: 3200, easing: "ease-in-out" });
-				formTimer.current = setTimeout(() => setForm(previous.current === "idle" ? "idle" : "thinking"), OOPS_MS);
-				return void 0;
-			}, [oopsKey, fx]);
-			useEffect(() => ctl.current?.syncEyes(), [form]);
-			return h("span", {
-				ref,
-				className: `cc-fish${className ? ` ${className}` : ""}`,
-				"data-cc-state": fx ? form : state,
-				style: { height },
-				role: "img",
-				"aria-label": "蓝色大肥鱼",
-				title,
-				onClick
-			}, POSES.map((pose) => h("span", { key: pose.key, className: `cc-pose cc-pose-${pose.key}`, style: { "--cc-pivot": pose.pivot, "--cc-dy": `${POSE_DY[pose.key]}%` } },
-				h("img", { className: "cc-tail", src: pose.tail, alt: "", draggable: false }),
-				h("img", { className: "cc-body", src: pose.body, alt: "", draggable: false }),
-				pose.blink ? h("img", { className: "cc-blink", src: pose.blink, alt: "", draggable: false }) : null,
-				fx && pose.key === "idle" ? h("svg", { className: "cc-xpr", viewBox: "0 0 276 312", "aria-hidden": true, dangerouslySetInnerHTML: { __html: IDLE_FX } }) : null,
-				fx && pose.key === "thinking" ? h("svg", { className: "cc-xpr", viewBox: "0 0 276 312", "aria-hidden": true, dangerouslySetInnerHTML: { __html: THINK_FX } }) : null)));
+				for (const name of ["pointerdown", "keydown"]) window.addEventListener(name, activity, true);
+				document.addEventListener("visibilitychange", activity);
+				if (view.pose === "idle") activity();
+				return () => {
+					clearTimeout(timer);
+					for (const name of ["pointerdown", "keydown"]) window.removeEventListener(name, activity, true);
+					document.removeEventListener("visibilitychange", activity);
+				};
+			}, [interactive, view.pose]);
+
+			const pose = interactive ? view.pose : mascotPoseForStatus(state);
+			const portraits = interactive ? Object.keys(MASCOT_PORTRAITS) : ["idle", "thinking", "eat"];
+			const input = interactive ? { type: "button", onClick: () => transition({ type: "click", now: Date.now() }) } : { role: "img" };
+			return h(interactive ? "button" : "span", {
+				...input,
+				className: `cc-mascot${className ? ` ${className}` : ""}`,
+				"data-cc-state": pose,
+				"aria-label": "星铃",
+				style: { height, width: Math.round(height * MASCOT_ASPECT) }
+			}, portraits.map((key) => h("img", {
+				key, className: `cc-pose cc-pose-${key}`, "data-active": key === pose ? "" : void 0,
+				src: ASSETS[MASCOT_PORTRAITS[key]], alt: "", draggable: false
+			})));
 		}
 
 		// ---- 品牌菜单（代替「点 logo 即新建会话」） ----
@@ -3893,13 +3634,6 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			};
 		}
 
-		/** 气泡飞回来的那一刻，头顶的思考泡泡鼓一下（放大到 1.3 倍再回来）。 */
-		function pulseThink(el) {
-			const group = el?.querySelector(".cc-pose-thinking .think2");
-			if (group == null || REDUCED_MOTION) return;
-			group.animate([{ transform: "scale(1)" }, { transform: "scale(1.3)", offset: 0.4 }, { transform: "scale(1)" }], { duration: 460, easing: "ease-out" });
-		}
-
 		/** 吉祥物收到交差时轻点一下头（衰减的上下压缩）。 */
 		function nod(el) {
 			if (el === null || REDUCED_MOTION) return;
@@ -4267,10 +4001,10 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const anchor = h("span", { ref: anchorRef, className: "cc-dock-anchor", "aria-hidden": true });
 			// 右栏里打开的 Worker 记录也有输入框；只在主会话上挂吉祥物和气泡。
 			const active = origin !== "subagent" && rect !== null;
-			// 吉祥物只站在单行输入框左侧外的空白里；放不下就不放（单行输入框里塞不下它），气泡改为原地淡入淡出。
-			const perchHeight = PERCH_HEIGHT;
+			// 星铃只站在输入框左侧空白里；如果没有足够空间，气泡改为原地淡入淡出。
+			const perchHeight = Math.min(PERCH_HEIGHT, Math.floor(((rect?.gutter ?? 0) - 24) / MASCOT_ASPECT));
 			const perchWidth = Math.round(perchHeight * MASCOT_ASPECT);
-			const showPerch = active && rect.gutter >= perchWidth + 24;
+			const showPerch = active && perchHeight >= MIN_PERCH_HEIGHT;
 			const wkColor = MODULE_LOOKS[sessionTitle]?.wk ?? "#4d6bfe";
 			const hasBubbles = active && items.length > 0;
 			// 「正在输入」占位：Pod 在想、或有帮手在跑（含气泡飞回的那一段）时一直在；画在对话流末尾（流容器的 ::after，见 CSS），这里只管开关
@@ -4305,9 +4039,9 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				apply(true);
 				return () => clearTimeout(timer);
 			}, [cardBottom]);
-			// 气泡还在（含完成后飞回的那一段）时吉祥物一直保持思考：飞回的落点是思考泡泡，全部飞回后才收工、高兴
+			// 气泡飞回后才收工、高兴。
 			const perchState = state === "idle" && items.length > 0 ? "thinking" : state;
-			// 出错的外援气泡每新出现一个，吉祥物冒一次汗；只数不减，气泡移除时不会再触发
+			// 每个出错的外援气泡触发一次出错表情。
 			const failedSeen = useRef(new Set());
 			for (const item of items) if (item.failed) failedSeen.current.add(item.id);
 			// 只标记主会话这一张卡片（右栏 Worker 记录也有输入框卡片，不能波及）
@@ -4322,18 +4056,15 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const aboveCard = window.innerHeight - rect.top;
 			const perchStyle = { left: rect.left - perchWidth - 12, bottom: window.innerHeight - rect.bottom, height: perchHeight };
 			const bubblesLeft = rect.left + 6;
-			// 气泡起飞与归巢的位置：思考姿势头顶右侧的思考泡泡
+			// 气泡从星铃头部右侧飞出，也飞回同一点。
 			const perchTop = window.innerHeight - perchStyle.bottom - perchHeight;
-			const home = showPerch ? { x: perchStyle.left + perchWidth * THINK_SPOT.x, y: perchTop + perchHeight * THINK_SPOT.y } : null;
+			const home = showPerch ? { x: perchStyle.left + perchWidth * 0.86, y: perchTop + perchHeight * 0.35 } : null;
 			const guideName = guideModuleOf(sessionId, byId);
 			const overlay = h(Fragment, null,
 				guideName !== null && items.length === 0 ? h(GuideCard, { key: guideName, name: guideName, rect }) : null,
-				showPerch ? h("span", { ref: perchRef, className: "cc-perch", style: perchStyle }, h(Mascot, { state: perchState, height: perchHeight, fx: true, oopsKey: failedSeen.current.size })) : null,
+				showPerch ? h("span", { ref: perchRef, className: "cc-perch", style: perchStyle }, h(Mascot, { state: perchState, height: perchHeight, interactive: true, oopsKey: failedSeen.current.size })) : null,
 				h("div", { className: "cc-bubbles", "aria-live": "polite", style: { left: bubblesLeft, bottom: aboveCard - 2, maxWidth: Math.max(160, rect.left + rect.width - bubblesLeft - 8), "--cc-wk": wkColor } },
-					items.map((item) => h(Bubble, { key: item.id, sessionId, item, live: item.kind === "muse" ? muse.find((task) => task.id === item.taskId) ?? null : item.external ? gemini.find((task) => task.cwd === item.cwd && (task.turns ?? 1) === item.turns) ?? null : null, now, home, openWorker, stopWorker, registerEl, onHome: () => {
-						nod(perchRef.current);
-						pulseThink(perchRef.current);
-					} }))));
+					items.map((item) => h(Bubble, { key: item.id, sessionId, item, live: item.kind === "muse" ? muse.find((task) => task.id === item.taskId) ?? null : item.external ? gemini.find((task) => task.cwd === item.cwd && (task.turns ?? 1) === item.turns) ?? null : null, now, home, openWorker, stopWorker, registerEl, onHome: () => nod(perchRef.current) }))));
 			return h(Fragment, null, anchor, ReactDOM.createPortal(overlay, document.body));
 		}
 
