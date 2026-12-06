@@ -27,6 +27,16 @@ test("guides point at the initialisation each module needs", () => {
 	assert.match(onboardingFor("Radar").prompt, /mcp__aihot__/);
 });
 
+test("each module guide uses its own Xingling pose", () => {
+	assert.deepEqual(Object.fromEntries(POD_DEFAULT_MODULES.map(({ name }) => [name, onboardingFor(name).portrait])), {
+		Inbox: "xingling-wave",
+		Todo: "xingling-thumbs-up",
+		Ops: "xingling-ponder",
+		Surf: "xingling-laptop",
+		Radar: "xingling-cheer"
+	});
+});
+
 test("dismissal is remembered per module and survives a broken storage", () => {
 	const storage = memoryStorage();
 	assert.equal(onboardingDone(storage, "Inbox"), false);
