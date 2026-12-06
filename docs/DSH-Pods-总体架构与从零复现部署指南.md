@@ -103,10 +103,10 @@
 
 ### 3.3 吉祥物素材打包清单 (`dsh-pod-ui/assets/`)
 
-构建脚本 `tools/build.mjs` 将星铃的透明 WebP 立绘以 Base64 Data URI 内嵌至 `lib/client.js`，不依赖外部静态资源。透明 PNG 原图保存在 `assets-src/`。
+构建脚本 `tools/build.mjs` 将星铃的透明 WebP 半身立绘和全身动画帧条以 Base64 Data URI 内嵌至 `lib/client.js`，不依赖外部静态资源。透明 PNG 原图保存在 `assets-src/`，全身原稿图集与帧表保存在 `assets-src/xingling/`。
 
-- `src/mascot.js` 定义会话首页与输入框旁的姿态：待机比心、托腮思考、吃饭团、欢呼、气鼓鼓、害羞、惊醒、晕眩与睡觉。
-- `src/onboarding.js` 定义各模块的引导立绘：Inbox 挥手、Todo 竖拇指、Ops 托腮、Surf 用笔记本、Radar 欢呼。同一张立绘只打包一次。
+- `src/mascot.js` 将界面状态映射到原稿的待机、等待、跑动、完成回顾、跳跃、挥手与失败帧条。休息时放慢待机动作；开启减少动态效果后只显示第一帧。
+- `src/onboarding.js` 定义各模块的半身引导立绘：Inbox 挥手、Todo 竖拇指、Ops 托腮、Surf 用笔记本、Radar 欢呼。
 
 ---
 

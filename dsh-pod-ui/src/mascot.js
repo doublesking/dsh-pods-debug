@@ -1,18 +1,28 @@
-export const MASCOT_PORTRAITS = Object.freeze({
-	idle: "xingling-heart",
-	thinking: "xingling-ponder",
-	eat: "xingling-eat",
-	happy: "xingling-cheer",
-	angry: "xingling-angry",
-	shy: "xingling-shy",
-	surprise: "xingling-surprise",
-	error: "xingling-dizzy",
-	sleep: "xingling-sleep"
+export const MASCOT_FRAME_ASPECT = 136 / 200;
+export const MASCOT_SPRITES = Object.freeze({
+	idle: { frames: 6, ms: 1800 },
+	waiting: { frames: 6, ms: 1200 },
+	running: { frames: 6, ms: 780 },
+	review: { frames: 6, ms: 1200 },
+	jumping: { frames: 5, ms: 750 },
+	waving: { frames: 4, ms: 800 },
+	failed: { frames: 8, ms: 1440 }
+});
+export const MASCOT_SPRITE_FOR_POSE = Object.freeze({
+	idle: "idle",
+	thinking: "waiting",
+	eat: "running",
+	happy: "review",
+	angry: "jumping",
+	shy: "waving",
+	surprise: "waving",
+	error: "failed",
+	sleep: "idle"
 });
 
 export const MASCOT_POSE_MS = Object.freeze({ eat: 1300, happy: 1500, angry: 2800, shy: 2200, surprise: 1100, error: 4900 });
 export const MASCOT_SLEEP_MS = 28000;
-const CLICK_POSES = ["shy", "happy", "angry"];
+const CLICK_POSES = ["shy", "angry"];
 
 export function mascotPoseForStatus(status) {
 	return status === "dispatch" ? "eat" : status;

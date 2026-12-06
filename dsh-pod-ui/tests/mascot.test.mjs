@@ -1,20 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initialMascot, MASCOT_PORTRAITS, mascotPoseForStatus, mascotTransition } from "../src/mascot.js";
+import { readFileSync } from "node:fs";
+import { initialMascot, MASCOT_SPRITES, MASCOT_SPRITE_FOR_POSE, mascotPoseForStatus, mascotTransition } from "../src/mascot.js";
 
-test("hero states and perch reactions use distinct Xingling portraits", () => {
+test("hero states and perch reactions select the original Xingling sprite strips", () => {
 	assert.deepEqual(["idle", "thinking", "dispatch"].map(mascotPoseForStatus), ["idle", "thinking", "eat"]);
-	assert.deepEqual(MASCOT_PORTRAITS, {
-		idle: "xingling-heart",
-		thinking: "xingling-ponder",
-		eat: "xingling-eat",
-		happy: "xingling-cheer",
-		angry: "xingling-angry",
-		shy: "xingling-shy",
-		surprise: "xingling-surprise",
-		error: "xingling-dizzy",
-		sleep: "xingling-sleep"
+	assert.deepEqual(MASCOT_SPRITE_FOR_POSE, {
+		idle: "idle",
+		thinking: "waiting",
+		eat: "running",
+		happy: "review",
+		angry: "jumping",
+		shy: "waving",
+		surprise: "waving",
+		error: "failed",
+		sleep: "idle"
 	});
+	const { rows } = JSON.parse(readFileSync(new URL("../assets-src/xingling/pet_request.json", import.meta.url)));
+	const used = [...new Set(Object.values(MASCOT_SPRITE_FOR_POSE))].sort();
+	assert.deepEqual(Object.keys(MASCOT_SPRITES).sort(), used);
+	for (const state of used) assert.equal(MASCOT_SPRITES[state].frames, rows.find((row) => row.state === state).frames);
 });
 
 test("work makes the perch eat, think, and then celebrate", () => {
@@ -50,8 +55,8 @@ test("the perch wakes in surprise and cycles through click expressions while idl
 		[{ type: "click", now: 10 }, "surprise"],
 		[{ type: "timeout", pose: "surprise" }, "idle"],
 		[{ type: "click", now: 20 }, "shy"],
-		[{ type: "click", now: 500 }, "happy"],
-		[{ type: "click", now: 1000 }, "angry"],
+		[{ type: "click", now: 500 }, "angry"],
+		[{ type: "click", now: 1000 }, "shy"],
 		[{ type: "click", now: 5000 }, "shy"]
 	]) {
 		view = mascotTransition(view, action);

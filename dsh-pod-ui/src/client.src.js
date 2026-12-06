@@ -399,7 +399,6 @@ window.__ModuleLoader__.load({
 		}
 		const CARD_POLL_MS = 1000;
 		const CARD_ONE_LINE_PX = 56; // 单行输入框卡片的高度（两颗 40px 按钮 + 上下各 8px 内边距）
-		const MASCOT_ASPECT = 1.12;
 		const PERCH_HEIGHT = 146;
 		const MIN_PERCH_HEIGHT = 112;
 		const BRAND_GLYPH = 30;
@@ -632,16 +631,19 @@ div:has(> [data-schedule-reminder-entry]), [data-slot="conversation.session.head
 	filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
 }
 [data-ds-dark-theme] .cc-mascot { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .55)); }
-.cc-pose {
-	position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom;
-	opacity: 0; transition: opacity .2s; transform-origin: 50% 95%; pointer-events: none;
+.cc-sprite {
+	position: absolute; inset: 0; background-repeat: no-repeat; background-position: 0 0;
+	background-size: calc(var(--sprite-width) * var(--sprite-frames)) 100%;
+	opacity: 0; transition: opacity .2s; pointer-events: none;
 }
-.cc-pose[data-active] { opacity: 1; }
-.cc-pose-idle[data-active] { animation: cc-breathe 3.2s ease-in-out infinite; }
-.cc-pose-sleep[data-active] { animation: cc-breathe 5.4s ease-in-out infinite; }
-.cc-pose-thinking[data-active] { animation: cc-ponder 2.4s ease-in-out infinite; }
-.cc-pose-eat[data-active], .cc-pose-happy[data-active] { animation: cc-hop .55s ease-in-out 2; }
-.cc-pose-surprise[data-active] { animation: cc-hop .55s ease-in-out; }
+.cc-sprite[data-active] {
+	opacity: 1; animation: cc-sprite-frames var(--sprite-duration) steps(var(--sprite-frames)) infinite;
+}
+.cc-mascot[data-cc-state="sleep"] .cc-sprite { animation-duration: 5.4s; }
+.cc-mascot[data-cc-state="sleep"]::after {
+	content: "Zzz"; position: absolute; top: 5%; right: 0; color: var(--cc-accent);
+	font-size: 12px; font-weight: 700; pointer-events: none;
+}
 
 /* Pod 字形：大圆是 Router，两个小圆是 Worker。平时静止，只在状态变化时动。 */
 .cc-pod { display: block; flex: none; overflow: visible; color: #4d6bfe; fill: currentColor; }
@@ -1415,9 +1417,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-find-scopes button[ari
 .cc-bubble-ghost { position: fixed; z-index: 30; margin: 0; box-sizing: border-box; pointer-events: none; will-change: transform, opacity; }
 .cc-dock-anchor { display: none; }
 
-@keyframes cc-breathe { 50% { transform: translateY(-1%) scale(1.006, .994); } }
-@keyframes cc-ponder { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
-@keyframes cc-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-4%) scale(.98, 1.02); } 60% { transform: scale(1.02, .98); } }
+@keyframes cc-sprite-frames { to { background-position-x: calc(-1 * var(--sprite-width) * var(--sprite-frames)); } }
 @keyframes cc-pod-orbit { from { transform: rotate(-12deg); } to { transform: rotate(10deg); } }
 @keyframes cc-pod-bud { 0% { transform: translate(0, 0) scale(.3); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(30px, -30px) scale(.9); opacity: 0; } }
 @keyframes cc-pod-merge { 0% { transform: none; } 100% { transform: translate(-24px, 20px) scale(.4); opacity: 0; } }
@@ -1658,7 +1658,8 @@ html[data-cc-keyboard], html[data-cc-keyboard] body { height: var(--cc-vvh) !imp
 .cc-perch::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: -2px; height: 10px; border-radius: 50%; background: radial-gradient(closest-side, rgba(47, 69, 200, .22), transparent); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
 	.cc-mascot *, .cc-pod *, .cc-av *, .cc-av::after, .cc-bubble, .cc-bubble *, .cc-unread, .cc-menu, [data-chat-flow]::after, [data-cc-enter], [data-cc-revealing] > * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
-	.cc-pose { transition: none; }
+	.cc-sprite { transition: none; }
+	.cc-sprite[data-active] { animation: none; }
 }
 /* 经典白：Glow 之前的 dsh 原生白天配色（数值取自 dsh 自带的浅色主题）。只在浅色下生效，深色仍是 Glow 深色；
    布局、字体和 Pod 的功能都不变，只去掉暖灰底色、微光、磨砂和彩色描边 */
@@ -1891,17 +1892,24 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			}, [interactive, view.pose]);
 
 			const pose = interactive ? view.pose : mascotPoseForStatus(state);
-			const portraits = interactive ? Object.keys(MASCOT_PORTRAITS) : ["idle", "thinking", "eat"];
+			const sprite = MASCOT_SPRITE_FOR_POSE[pose];
+			const sprites = interactive ? Object.keys(MASCOT_SPRITES) : ["idle", "waiting", "running"];
+			const width = Math.round(height * MASCOT_FRAME_ASPECT);
 			const input = interactive ? { type: "button", onClick: () => transition({ type: "click", now: Date.now() }) } : { role: "img" };
 			return h(interactive ? "button" : "span", {
 				...input,
 				className: `cc-mascot${className ? ` ${className}` : ""}`,
 				"data-cc-state": pose,
 				"aria-label": "星铃",
-				style: { height, width: Math.round(height * MASCOT_ASPECT) }
-			}, portraits.map((key) => h("img", {
-				key, className: `cc-pose cc-pose-${key}`, "data-active": key === pose ? "" : void 0,
-				src: ASSETS[MASCOT_PORTRAITS[key]], alt: "", draggable: false
+				style: { height, width, "--sprite-width": `${width}px` }
+			}, sprites.map((key) => h("span", {
+				key, className: "cc-sprite", "data-sprite": key, "data-active": key === sprite ? "" : void 0,
+				"aria-hidden": true,
+				style: {
+					backgroundImage: `url(${ASSETS[`xingling-sprite-${key}`]})`,
+					"--sprite-frames": MASCOT_SPRITES[key].frames,
+					"--sprite-duration": `${MASCOT_SPRITES[key].ms}ms`
+				}
 			})));
 		}
 
@@ -4002,8 +4010,8 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			// 右栏里打开的 Worker 记录也有输入框；只在主会话上挂吉祥物和气泡。
 			const active = origin !== "subagent" && rect !== null;
 			// 星铃只站在输入框左侧空白里；如果没有足够空间，气泡改为原地淡入淡出。
-			const perchHeight = Math.min(PERCH_HEIGHT, Math.floor(((rect?.gutter ?? 0) - 24) / MASCOT_ASPECT));
-			const perchWidth = Math.round(perchHeight * MASCOT_ASPECT);
+			const perchHeight = Math.min(PERCH_HEIGHT, Math.floor(((rect?.gutter ?? 0) - 24) / MASCOT_FRAME_ASPECT));
+			const perchWidth = Math.round(perchHeight * MASCOT_FRAME_ASPECT);
 			const showPerch = active && perchHeight >= MIN_PERCH_HEIGHT;
 			const wkColor = MODULE_LOOKS[sessionTitle]?.wk ?? "#4d6bfe";
 			const hasBubbles = active && items.length > 0;

@@ -4,11 +4,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { POD_ONBOARDING } from "../src/onboarding.js";
-import { MASCOT_PORTRAITS } from "../src/mascot.js";
+import { MASCOT_SPRITES } from "../src/mascot.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assetsDir = join(root, "assets");
-const required = new Set([...Object.values(POD_ONBOARDING).map(({ portrait }) => portrait), ...Object.values(MASCOT_PORTRAITS)]);
+const required = [
+	...new Set(Object.values(POD_ONBOARDING).map(({ portrait }) => portrait)),
+	...Object.keys(MASCOT_SPRITES).map((state) => `xingling-sprite-${state}`)
+];
 const assets = Object.fromEntries(Array.from(required, (key) => [
 	key, `data:image/webp;base64,${readFileSync(join(assetsDir, `${key}.webp`)).toString("base64")}`
 ]));
