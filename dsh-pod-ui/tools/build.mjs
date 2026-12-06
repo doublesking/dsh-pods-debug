@@ -1,19 +1,19 @@
-// 构建 lib/client.js：把 assets/*.png、lib/config.js 与 theme-pour 等模块内嵌进 src/client.src.js，输出 lib/client.js（dsh ModuleLoader 格式）。
+// 构建 lib/client.js：把 assets/ 中的立绘、lib/config.js 与 theme-pour 等模块内嵌进 src/client.src.js，输出 lib/client.js（dsh ModuleLoader 格式）。
 // 用法：node tools/build.mjs
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { POD_ONBOARDING } from "../src/onboarding.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assetsDir = join(root, "assets");
-const REQUIRED = ["idle-body", "idle-tail", "idle-blink-eyes", "think-body", "think-tail", "dispatch-body", "dispatch-tail"];
-
-const assets = {};
-for (const file of readdirSync(assetsDir).filter((f) => f.endsWith(".png")).sort()) {
-	assets[basename(file, ".png")] = `data:image/png;base64,${readFileSync(join(assetsDir, file)).toString("base64")}`;
-}
-const missing = REQUIRED.filter((key) => !(key in assets));
-if (missing.length > 0) throw new Error(`missing assets: ${missing.join(", ")}`);
+const required = [
+	...["idle-body", "idle-tail", "idle-blink-eyes", "think-body", "think-tail", "dispatch-body", "dispatch-tail"].map((key) => [key, "png"]),
+	...Object.values(POD_ONBOARDING).map(({ portrait }) => [portrait, "webp"])
+];
+const assets = Object.fromEntries(required.map(([key, format]) => [
+	key, `data:image/${format};base64,${readFileSync(join(assetsDir, `${key}.${format}`)).toString("base64")}`
+]));
 
 function stripEsmExports(code) {
 	return code
@@ -37,9 +37,8 @@ if (source.split("/*__POD_CONFIG__*/").length !== 2) throw new Error("expected e
 if (source.split("/*__MARKDOWN_LITE__*/").length !== 2) throw new Error("expected exactly one /*__MARKDOWN_LITE__*/ placeholder");
 if (source.split("/*__ONBOARDING__*/").length !== 2) throw new Error("expected exactly one /*__ONBOARDING__*/ placeholder");
 
-const picked = Object.fromEntries(REQUIRED.map((key) => [key, assets[key]]));
 const out = source
-	.replace("/*__ASSETS__*/", JSON.stringify(picked))
+	.replace("/*__ASSETS__*/", JSON.stringify(assets))
 	.replace("/*__THEME_POUR__*/", () => bundledPour)
 	.replace("/*__ATTACHMENT_KEEPER__*/", () => bundledKeeper)
 	.replace("/*__ACCOUNT_MENU__*/", () => bundledAccountMenu)
@@ -48,4 +47,4 @@ const out = source
 	.replace("/*__POD_CONFIG__*/", () => bundledConfig);
 
 writeFileSync(join(root, "lib", "client.js"), out);
-process.stdout.write(`lib/client.js ${(out.length / 1024).toFixed(0)} KB, assets: ${REQUIRED.join(", ")}\n`);
+process.stdout.write(`lib/client.js ${(out.length / 1024).toFixed(0)} KB, assets: ${Object.keys(assets).join(", ")}\n`);

@@ -31,7 +31,7 @@ dsh plugin --profile <profile> add file:/path/to/dsh-pods/dsh-pod-ui
 ## 构建与测试
 
 ```bash
-npm run build   # node tools/build.mjs，生成 lib/client.js（内嵌吉祥物 PNG 与 lib/config.js）
+npm run build   # node tools/build.mjs，生成 lib/client.js（内嵌吉祥物立绘与 lib/config.js）
 npm run check
 npm test
 ```

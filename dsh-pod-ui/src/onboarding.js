@@ -4,6 +4,7 @@ export const ONBOARDING_KEY_PREFIX = "pod-ui:onboarded:";
 
 export const POD_ONBOARDING = Object.freeze({
 	Inbox: Object.freeze({
+		portrait: "xingling-wave",
 		title: "连接邮箱",
 		say: "嗨，我是 Inbox！先把邮箱连上，我才能帮你看新邮件、整理待办、起草回复～",
 		steps: Object.freeze([
@@ -14,6 +15,7 @@ export const POD_ONBOARDING = Object.freeze({
 		prompt: "帮我完成邮箱初始化：先用 email_health 检查邮件插件和账号状态，告诉我还差哪一步、去哪里填。没有 email_* 工具就告诉我邮件插件没装、怎么装。账号密码和授权码我自己在设置页里填，不要让我发在聊天里。"
 	}),
 	Todo: Object.freeze({
+		portrait: "xingling-thumbs-up",
 		title: "记下第一条待办",
 		say: "我是 Todo，你的待办都记在 todo.md 里，到点我会提醒你～",
 		steps: Object.freeze([
@@ -24,6 +26,7 @@ export const POD_ONBOARDING = Object.freeze({
 		prompt: "帮我初始化 Todo：没有 todo.md 就按你的准则建一份，然后用三句话告诉我怎么加待办、怎么设提醒，再帮我加一条试试：「明天上午 10 点 熟悉一下 DSH Pods」。"
 	}),
 	Ops: Object.freeze({
+		portrait: "xingling-ponder",
 		title: "做一次体检",
 		say: "我是 Ops，管这台机器的健康：磁盘、内存、服务，有异常我先说～",
 		steps: Object.freeze([
@@ -34,6 +37,7 @@ export const POD_ONBOARDING = Object.freeze({
 		prompt: "帮我做一次初始体检：只读查看这台机器的系统版本、CPU、内存、磁盘和 dsh 服务状态，用 5 行以内告诉我结果和需要注意的地方，不改任何东西。"
 	}),
 	Surf: Object.freeze({
+		portrait: "xingling-laptop",
 		title: "装好 Pod 浏览器",
 		say: "我是 Surf，用一台专属的 Chromium 帮你打开网页、找信息、填表～先把浏览器装好吧！",
 		steps: Object.freeze([
@@ -44,6 +48,7 @@ export const POD_ONBOARDING = Object.freeze({
 		prompt: "帮我装好 Pod 浏览器：先检查有没有可用的浏览器工具（Playwright MCP）。没有就对照 https://github.com/doublesking/dsh-pods-debug/tree/main/deploy/browser 的说明，列出这台机器还缺的安装步骤，需要 root 的命令只给我操作单，不要自己执行；装好后打开 https://example.com 验证。"
 	}),
 	Radar: Object.freeze({
+		portrait: "xingling-cheer",
 		title: "配置 AI HOT",
 		say: "我是 Radar，盯着 AI 圈的新闻和热点。我的消息源是 AI HOT 的 MCP 工具，先把它接上～",
 		steps: Object.freeze([
