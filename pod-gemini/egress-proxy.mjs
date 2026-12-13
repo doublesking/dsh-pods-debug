@@ -119,7 +119,13 @@ async function handle(client) {
 	client.on("error", () => {});
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isEntrypoint = (() => {
+	if (!process.argv[1]) return false;
+	try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); }
+	catch { return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url); }
+})();
+
+if (isEntrypoint) {
 	const SOCK = process.argv[2];
 	if (!SOCK) {
 		console.error("egress-proxy: 缺少套接字路径");
