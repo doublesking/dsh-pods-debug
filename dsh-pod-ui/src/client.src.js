@@ -399,10 +399,7 @@ window.__ModuleLoader__.load({
 		}
 		const CARD_POLL_MS = 1000;
 		const CARD_ONE_LINE_PX = 56; // 单行输入框卡片的高度（两颗 40px 按钮 + 上下各 8px 内边距）
-		const PERCH_HEIGHT = 146;
-		const MIN_PERCH_HEIGHT = 112;
 		const BRAND_GLYPH = 30;
-		const HERO_HEIGHT = 132;
 		// 侧栏模块列表：最多列这么多个
 		const MODULE_LIMIT = 12;
 		// 模块头像：Pod 同族字形（一个大圆 + 两颗小圆），每个内置模块固定一种颜色和一种排布，互不撞；
@@ -1312,6 +1309,29 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-find-scopes button[ari
 .cc-head-t small { font-size: 12px; color: var(--dsw-alias-label-tertiary, #9096a4); }
 .cc-head-t small[data-running] { color: var(--cc-ok); }
 [data-composer-card][data-cc-bubbles] { margin-top: 52px; }
+
+/* 顶部宠物不拦截正文的点击；文字滚到身后时，立绘自动变淡。 */
+.cc-chat-pet { position: fixed; z-index: 20; display: flex; flex-direction: column; align-items: center; transform: translateX(-50%); pointer-events: none; }
+.cc-chat-pet-art { display: grid; place-items: end center; height: 116px; width: 90px; transition: opacity .2s; filter: drop-shadow(0 5px 9px rgba(68, 56, 128, .16)); }
+.cc-chat-pet-art > img { width: 79px; height: 116px; object-fit: contain; transform-origin: 50% 95%; animation: cc-pet-breathe 3.4s ease-in-out infinite; }
+.cc-chat-pet[data-overlap] .cc-chat-pet-art { opacity: .18; }
+.cc-chat-pet-label { display: flex; align-items: center; gap: 5px; min-height: 28px; padding: 3px 10px; border: 1px solid rgba(116, 117, 179, .18); border-radius: 999px; background: rgba(255,255,255,.84); backdrop-filter: blur(12px); color: var(--dsw-alias-label-primary, #242039); box-shadow: 0 4px 16px -8px rgba(46, 44, 89, .3); font: inherit; font-size: 11px; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+/* 有消息的会话把可点击按钮留在标题栏，正文上方只有可穿透的透明立绘。 */
+.cc-chat-pet[data-session] .cc-chat-pet-label { position: absolute; bottom: calc(100% + 6px); }
+.cc-chat-pet-label::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #8b93ab; }
+.cc-chat-pet[data-busy] .cc-chat-pet-label::before { background: var(--cc-ok, #14a388); }
+.cc-chat-pet-label:focus-visible { outline: 2px solid var(--cc-accent, #4d6bfe); outline-offset: 3px; }
+[data-ds-dark-theme] .cc-chat-pet-label { background: rgba(35,33,47,.9); border-color: rgba(184,174,255,.22); }
+@keyframes cc-pet-breathe { 50% { transform: translateY(-2px) rotate(1deg); } }
+@media (max-width: 560px), (max-height: 560px) {
+	/* 窄屏给宠物菜单独立一行，不占会话标题、状态文字或正文的位置。 */
+	[class*="_header"]:has(> [data-slot="conversation.session.header"]):has([data-cc-pet-anchor]) { padding-bottom: 38px !important; }
+	.cc-chat-pet-art { height: 80px; width: 64px; }
+	.cc-chat-pet-art > img { height: 80px; width: 55px; }
+	.cc-chat-pet-art > .cc-mascot { transform: scale(.69); transform-origin: bottom center; }
+	.cc-chat-pet-label { min-height: 26px; font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .cc-chat-pet-art > img { animation: none; } .cc-chat-pet-art { transition: none; } }
 
 .cc-perch { position: fixed; z-index: 20; pointer-events: none; transform-origin: 50% 100%; filter: drop-shadow(0 6px 8px rgba(20, 30, 90, .22)); }
 /* 气泡始终单行，放不下就横向滚动（右侧渐隐），停靠带高度固定，不会叠高压住上方消息 */
@@ -2237,13 +2257,12 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 		}
 
 		function HeroMark({ useSessions }) {
-			const state = useRouterState(useSessions);
 			usePendingTick();
 			const anchorRef = useRef(null);
 			const rect = useCardRect(anchorRef, false);
 			// 新开的模块会话停在空白首页，没有输入框停靠位：引导卡由这里挂到首页输入框上方，吉祥物换到卡片里
 			const guideName = pendingBind?.kind === "module" && guideVisible(pendingBind.name) ? pendingBind.name : null;
-			if (guideName === null) return h(Mascot, { state, height: HERO_HEIGHT, className: "cc-hero-mark" });
+			if (guideName === null) return h(ConversationPet, { useSessions });
 			return h(Fragment, null,
 				h("span", { ref: anchorRef, className: "cc-dock-anchor", "aria-hidden": true }),
 				rect === null ? null : ReactDOM.createPortal(h(GuideCard, { key: guideName, name: guideName, rect }), document.body));
@@ -3019,6 +3038,74 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					saved !== "" ? h("button", { type: "button", className: "cc-profile-reset", onClick: () => profileStore.set("") }, "恢复默认") : null));
 		}
 
+		function ConversationPet({ useSessions, sessionId }) {
+			const anchorRef = useRef(null);
+			const artRef = useRef(null);
+			const [position, setPosition] = useState(null);
+			const [overlap, setOverlap] = useState(false);
+			const [activity, setActivity] = useState("auto");
+			const [menuAnchor, setMenuAnchor] = useState(null);
+			const closeMenu = useCallback(() => setMenuAnchor(null), []);
+			const [state] = useRouterStatus(useSessions, true, "current");
+			const presentation = chatPetPresentation(state, activity);
+			useLayoutEffect(() => {
+				const anchor = anchorRef.current;
+				const header = anchor?.closest('[data-slot="conversation.session.header"]')?.parentElement;
+				let panel = header ?? anchor?.closest('[data-slot="main"]');
+				// 原生首页的 main 是 display: contents：沿着锚点所在分支找到真实布局盒子。
+				while (panel && panel.getBoundingClientRect().width === 0) {
+					panel = [...panel.children].find((child) => child.contains(anchor)) ?? null;
+				}
+				if (!panel) return;
+				const flow = findFlow(anchor);
+				let frame = 0;
+				const update = () => {
+					const r = panel.getBoundingClientRect();
+					const next = { left: r.left + r.width / 2, top: header ? r.bottom + 6 : r.top + 12 };
+					setPosition((prev) => prev?.left === next.left && prev?.top === next.top ? prev : next);
+					if (artRef.current) {
+						const messages = [...(flow?.querySelectorAll('[data-chat-flow-kind]') ?? [])].map((el) => el.getBoundingClientRect());
+						setOverlap(petOverlaps(artRef.current.getBoundingClientRect(), messages));
+					}
+				};
+				const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
+				const observer = new ResizeObserver(schedule);
+				observer.observe(panel);
+				observer.observe(document.body);
+				const changes = new MutationObserver(schedule);
+				if (flow) changes.observe(flow, { childList: true, subtree: true, characterData: true });
+				window.addEventListener("resize", schedule);
+				document.addEventListener("scroll", schedule, true);
+				schedule();
+				return () => {
+					observer.disconnect(); changes.disconnect(); cancelAnimationFrame(frame);
+					window.removeEventListener("resize", schedule);
+					document.removeEventListener("scroll", schedule, true);
+				};
+			}, [sessionId, presentation.activity, position !== null]);
+			return h(Fragment, null,
+				h("span", { ref: anchorRef, "aria-hidden": true, "data-cc-pet-anchor": sessionId !== undefined ? "" : undefined }),
+				position && ReactDOM.createPortal(h("div", {
+					className: "cc-chat-pet", style: position, "data-activity": presentation.activity,
+					"data-session": sessionId !== undefined || undefined,
+					"data-overlap": overlap || undefined, "data-busy": presentation.busy || undefined
+				},
+				h("div", { ref: artRef, className: "cc-chat-pet-art", "aria-hidden": true },
+					presentation.activity === "auto" ? h(Mascot, { state: "idle", height: 116 })
+						: h("img", { src: ASSETS[`xingling-activity-${presentation.activity}`], alt: "", draggable: false })),
+				h("button", {
+					type: "button", className: "cc-chat-pet-label", "aria-label": `星铃：${presentation.label}，切换空闲形态`,
+					"aria-haspopup": "menu", "aria-expanded": menuAnchor !== null,
+					onClick: (event) => setMenuAnchor(menuAnchor ? null : event.currentTarget)
+				}, h("span", { "aria-live": "polite" }, `星铃 · ${presentation.label}`), h("span", { "aria-hidden": true }, "⌄")),
+				h(PopMenu, {
+					anchor: menuAnchor, onClose: closeMenu,
+					items: Object.entries(MASCOT_ACTIVITIES).map(([key, label]) => ({
+						label, checked: key === activity, hint: "空闲形态", onSelect: () => setActivity(key)
+					}))
+				})), document.body));
+		}
+
 		/** 会话头部：头像 + 名称 + 一行状态（运行中几个 Worker / 主会话说明）。 */
 		function SessionHead({ sessionId, useSessions }) {
 			usePodConfig();
@@ -3042,6 +3129,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const fallback = isRouter ? "主会话 · 什么都可以交给我" : summary.origin === "subagent" ? "Worker 会话" : moduleDesc ?? "空闲";
 			const status = oneLineStatus(isRouter ? null : summary, running, helperText(workers, gemini, muse), fallback);
 			return h("span", { className: "cc-head" },
+				summary.origin !== "subagent" && h(ConversationPet, { key: sessionId, sessionId, useSessions }),
 				// 头像种子和侧栏一致：模块用模块名（侧栏也是按名字取色和排布），其他会话用会话 id
 				h(SessionAvatar, { id: pinnedSessions.has(sessionId) ? moduleNameOf(summary) : sessionId, isRouter, running, routerState, routerPulse }),
 				h("span", { className: "cc-head-t" },
@@ -3993,7 +4081,6 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const rect = useCardRect(anchorRef, items.length > 0);
 			const now = useNow(items.some((item) => item.phase === "run"));
 			useAutoReturn(origin === "subagent" ? void 0 : sessionId, byId, openRouter);
-			const perchRef = useRef(null);
 			const bubbleEls = useRef(new Map());
 			const registerEl = (id, el) => {
 				if (el === null) bubbleEls.current.delete(id);
@@ -4009,10 +4096,6 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const anchor = h("span", { ref: anchorRef, className: "cc-dock-anchor", "aria-hidden": true });
 			// 右栏里打开的 Worker 记录也有输入框；只在主会话上挂吉祥物和气泡。
 			const active = origin !== "subagent" && rect !== null;
-			// 星铃只站在输入框左侧空白里；如果没有足够空间，气泡改为原地淡入淡出。
-			const perchHeight = Math.min(PERCH_HEIGHT, Math.floor(((rect?.gutter ?? 0) - 24) / MASCOT_FRAME_ASPECT));
-			const perchWidth = Math.round(perchHeight * MASCOT_FRAME_ASPECT);
-			const showPerch = active && perchHeight >= MIN_PERCH_HEIGHT;
 			const wkColor = MODULE_LOOKS[sessionTitle]?.wk ?? "#4d6bfe";
 			const hasBubbles = active && items.length > 0;
 			// 「正在输入」占位：Pod 在想、或有帮手在跑（含气泡飞回的那一段）时一直在；画在对话流末尾（流容器的 ::after，见 CSS），这里只管开关
@@ -4047,11 +4130,6 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				apply(true);
 				return () => clearTimeout(timer);
 			}, [cardBottom]);
-			// 气泡飞回后才收工、高兴。
-			const perchState = state === "idle" && items.length > 0 ? "thinking" : state;
-			// 每个出错的外援气泡触发一次出错表情。
-			const failedSeen = useRef(new Set());
-			for (const item of items) if (item.failed) failedSeen.current.add(item.id);
 			// 只标记主会话这一张卡片（右栏 Worker 记录也有输入框卡片，不能波及）
 			const card = rect?.card ?? null;
 			useEffect(() => {
@@ -4062,17 +4140,14 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			}, [card, hasBubbles]);
 			if (!active) return anchor;
 			const aboveCard = window.innerHeight - rect.top;
-			const perchStyle = { left: rect.left - perchWidth - 12, bottom: window.innerHeight - rect.bottom, height: perchHeight };
 			const bubblesLeft = rect.left + 6;
-			// 气泡从星铃头部右侧飞出，也飞回同一点。
-			const perchTop = window.innerHeight - perchStyle.bottom - perchHeight;
-			const home = showPerch ? { x: perchStyle.left + perchWidth * 0.86, y: perchTop + perchHeight * 0.35 } : null;
+			// 宠物已移到顶部；Worker 气泡在输入框上方原地淡入淡出。
+			const home = null;
 			const guideName = guideModuleOf(sessionId, byId);
 			const overlay = h(Fragment, null,
 				guideName !== null && items.length === 0 ? h(GuideCard, { key: guideName, name: guideName, rect }) : null,
-				showPerch ? h("span", { ref: perchRef, className: "cc-perch", style: perchStyle }, h(Mascot, { state: perchState, height: perchHeight, interactive: true, oopsKey: failedSeen.current.size })) : null,
 				h("div", { className: "cc-bubbles", "aria-live": "polite", style: { left: bubblesLeft, bottom: aboveCard - 2, maxWidth: Math.max(160, rect.left + rect.width - bubblesLeft - 8), "--cc-wk": wkColor } },
-					items.map((item) => h(Bubble, { key: item.id, sessionId, item, live: item.kind === "muse" ? muse.find((task) => task.id === item.taskId) ?? null : item.external ? gemini.find((task) => task.cwd === item.cwd && (task.turns ?? 1) === item.turns) ?? null : null, now, home, openWorker, stopWorker, registerEl, onHome: () => nod(perchRef.current) }))));
+					items.map((item) => h(Bubble, { key: item.id, sessionId, item, live: item.kind === "muse" ? muse.find((task) => task.id === item.taskId) ?? null : item.external ? gemini.find((task) => task.cwd === item.cwd && (task.turns ?? 1) === item.turns) ?? null : null, now, home, openWorker, stopWorker, registerEl }))));
 			return h(Fragment, null, anchor, ReactDOM.createPortal(overlay, document.body));
 		}
 

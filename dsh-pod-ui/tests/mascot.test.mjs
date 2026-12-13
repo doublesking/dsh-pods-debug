@@ -1,7 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { initialMascot, MASCOT_SPRITES, MASCOT_SPRITE_FOR_POSE, mascotPoseForStatus, mascotTransition } from "../src/mascot.js";
+import { initialMascot, MASCOT_SPRITES, MASCOT_SPRITE_FOR_POSE, mascotPoseForStatus, mascotTransition, MASCOT_ACTIVITIES, chatPetPresentation, petOverlaps } from "../src/mascot.js";
+
+test("actual work overrides every idle costume and completion is visible", () => {
+	for (const activity of [...Object.keys(MASCOT_ACTIVITIES), "invalid"]) {
+		assert.deepEqual(chatPetPresentation("thinking", activity), { activity: "work", label: "工作中", busy: true });
+		assert.deepEqual(chatPetPresentation("dispatch", activity), { activity: "work", label: "分工中", busy: true });
+		assert.deepEqual(chatPetPresentation("done", activity), { activity: "refine", label: "完成啦", busy: false });
+	}
+	assert.equal(chatPetPresentation("idle", "music").activity, "music");
+	assert.equal(chatPetPresentation("idle", "music").label, "听音乐 · 待命");
+	assert.equal(chatPetPresentation("idle", "invalid").activity, "auto");
+});
+
+test("the pet fades only when a message intersects its artwork", () => {
+	const pet = { left: 100, right: 180, top: 80, bottom: 196 };
+	assert.equal(petOverlaps(pet, []), false);
+	assert.equal(petOverlaps(pet, [{ left: 0, right: 300, top: 196, bottom: 250 }]), false);
+	assert.equal(petOverlaps(pet, [{ left: 0, right: 100, top: 80, bottom: 196 }]), false);
+	assert.equal(petOverlaps(pet, [{ left: 0, right: 300, top: 100, bottom: 220 }]), true);
+	assert.equal(petOverlaps(pet, [{ left: 120, right: 140, top: 100, bottom: 120 }]), true);
+});
+
+test("all five activity costumes are transparent bundled WebP assets", () => {
+	for (const activity of Object.keys(MASCOT_ACTIVITIES).filter((key) => key !== "auto")) {
+		const asset = readFileSync(new URL(`../assets/xingling-activity-${activity}.webp`, import.meta.url));
+		assert.equal(asset.toString("ascii", 0, 4), "RIFF");
+		assert.equal(asset.toString("ascii", 8, 12), "WEBP");
+		assert.ok(asset.includes(Buffer.from("ALPH")), `${activity} needs transparency`);
+	}
+});
 
 test("hero states and perch reactions select the original Xingling sprite strips", () => {
 	assert.deepEqual(["idle", "thinking", "dispatch"].map(mascotPoseForStatus), ["idle", "thinking", "eat"]);

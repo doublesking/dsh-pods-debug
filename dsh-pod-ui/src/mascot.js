@@ -1,4 +1,25 @@
 export const MASCOT_FRAME_ASPECT = 136 / 200;
+export const MASCOT_ACTIVITIES = Object.freeze({
+	auto: "自动",
+	work: "工作",
+	refine: "完善",
+	learn: "学习",
+	eat: "干饭",
+	music: "听音乐"
+});
+
+// 装扮只在空闲时生效，真实任务状态始终优先，不能把工作中的 Pod 画成在休息。
+export function chatPetPresentation(status, activity = "auto") {
+	if (status === "dispatch") return { activity: "work", label: "分工中", busy: true };
+	if (status === "thinking") return { activity: "work", label: "工作中", busy: true };
+	if (status === "done") return { activity: "refine", label: "完成啦", busy: false };
+	const selected = Object.hasOwn(MASCOT_ACTIVITIES, activity) ? activity : "auto";
+	return { activity: selected, label: selected === "auto" ? "待命中" : `${MASCOT_ACTIVITIES[selected]} · 待命`, busy: false };
+}
+
+export function petOverlaps(pet, messages) {
+	return messages.some((r) => r.right > pet.left && r.left < pet.right && r.bottom > pet.top && r.top < pet.bottom);
+}
 export const MASCOT_SPRITES = Object.freeze({
 	idle: { frames: 6, ms: 1800 },
 	waiting: { frames: 6, ms: 1200 },
