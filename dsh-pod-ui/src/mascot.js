@@ -30,6 +30,36 @@ export function chatPetPresentation(status, activity = "auto") {
 	return { activity: selected, label: selected === "auto" ? "待命中" : `${MASCOT_ACTIVITIES[selected]} · 待命`, busy: false };
 }
 
+// 只读公开聊天视图的任务和阶段，不展示思维链、命令参数或工具输出。
+export function chatPetWork(chat, running) {
+	if (!running || !chat) return "";
+	const prompt = (chat.nodes ?? []).findLast((node) => node.kind === "user");
+	const text = (prompt?.content ?? []).filter((block) => block.type === "text").map((block) => block.text).join(" ");
+	const task = Array.from(text.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim()).slice(0, 100).join("");
+	const call = chat.runningCalls?.at(-1);
+	let stage = "正在处理";
+	if (call) {
+		const name = String(call.name ?? "").toLowerCase();
+		stage = /subagent|delegate/.test(name) ? "正在分工"
+			: /search|browse|fetch/.test(name) ? "正在查找资料"
+				: /edit|write|patch/.test(name) ? "正在修改文件"
+					: /read|view|list/.test(name) ? "正在查看资料"
+						: /bash|shell|exec|command/.test(name) ? "正在执行任务" : "正在使用工具";
+	} else if (chat.partial?.blocks?.some((block) => block.kind === "text" && block.text)) stage = "正在回复";
+	else if (chat.partial?.blocks?.some((block) => block.kind === "reasoning")) stage = "正在思考";
+	return task ? `${stage} · ${task}` : stage;
+}
+
+export function chatPetBubble(status, activity, { work = "", progress = "", helpers = "", pending = false, failed = false } = {}) {
+	if (pending) return "等待你确认";
+	if (status === "thinking" || status === "dispatch") {
+		if (progress && progress !== "运行中") return progress;
+		return work || (helpers ? `等待帮手 · ${helpers}` : chatPetPresentation(status, activity).label);
+	}
+	if (status !== "done" && failed) return "遇到问题，等待重试";
+	return chatPetPresentation(status, activity).label;
+}
+
 export function petOverlaps(pet, messages) {
 	return messages.some((r) => r.right > pet.left && r.left < pet.right && r.bottom > pet.top && r.top < pet.bottom);
 }

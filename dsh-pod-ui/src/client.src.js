@@ -1316,6 +1316,11 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-find-scopes button[ari
 .cc-chat-pet-art > img { width: 79px; height: 116px; object-fit: contain; transform-origin: 50% 95%; animation: cc-pet-breathe 3.4s ease-in-out infinite; }
 .cc-chat-pet[data-overlap] .cc-chat-pet-art { opacity: .18; }
 .cc-chat-pet-label { display: flex; align-items: center; gap: 5px; min-height: 28px; padding: 3px 10px; border: 1px solid rgba(116, 117, 179, .18); border-radius: 999px; background: rgba(255,255,255,.84); backdrop-filter: blur(12px); color: var(--dsw-alias-label-primary, #242039); box-shadow: 0 4px 16px -8px rgba(46, 44, 89, .3); font: inherit; font-size: 11px; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.cc-chat-pet-label { max-width: min(360px, calc(100vw - 40px)); }
+.cc-chat-pet-label > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cc-chat-pet-label::before, .cc-chat-pet-label > span:last-child { flex-shrink: 0; }
+/* 实时工作可能较长：所有宽度预留状态行，避免气泡压住标题。 */
+[class*="_header"]:has(> [data-slot="conversation.session.header"]):has([data-cc-pet-anchor]) { padding-bottom: 38px !important; }
 /* 有消息的会话把可点击按钮留在标题栏，正文上方只有可穿透的透明立绘。 */
 .cc-chat-pet[data-session] .cc-chat-pet-label { position: absolute; bottom: calc(100% + 6px); }
 .cc-chat-pet-label::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #8b93ab; }
@@ -1324,8 +1329,6 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-find-scopes button[ari
 [data-ds-dark-theme] .cc-chat-pet-label { background: rgba(35,33,47,.9); border-color: rgba(184,174,255,.22); }
 @keyframes cc-pet-breathe { 50% { transform: translateY(-2px) rotate(1deg); } }
 @media (max-width: 560px), (max-height: 560px) {
-	/* 窄屏给宠物菜单独立一行，不占会话标题、状态文字或正文的位置。 */
-	[class*="_header"]:has(> [data-slot="conversation.session.header"]):has([data-cc-pet-anchor]) { padding-bottom: 38px !important; }
 	.cc-chat-pet-art { height: 80px; width: 64px; }
 	.cc-chat-pet-art > img { height: 80px; width: 55px; }
 	.cc-chat-pet-art > .cc-mascot { transform: scale(.69); transform-origin: bottom center; }
@@ -3042,7 +3045,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					saved !== "" ? h("button", { type: "button", className: "cc-profile-reset", onClick: () => profileStore.set("") }, "恢复默认") : null));
 		}
 
-		function ConversationPet({ useSessions, sessionId }) {
+		function ConversationPet({ useSessions, sessionId, work, progress, helpers, pending, failed }) {
 			const anchorRef = useRef(null);
 			const artRef = useRef(null);
 			const [position, setPosition] = useState(null);
@@ -3052,6 +3055,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const closeMenu = useCallback(() => setMenuAnchor(null), []);
 			const [state] = useRouterStatus(useSessions, true, "current");
 			const presentation = chatPetPresentation(state, activity);
+			const label = chatPetBubble(state, activity, { work, progress, helpers, pending, failed });
 			useLayoutEffect(() => {
 				const anchor = anchorRef.current;
 				const header = anchor?.closest('[data-slot="conversation.session.header"]')?.parentElement;
@@ -3098,10 +3102,10 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					presentation.activity === "auto" ? h(Mascot, { state: "idle", height: 116 })
 						: h("img", { src: ASSETS[`xingling-activity-${presentation.activity}`], alt: "", draggable: false })),
 				h("button", {
-					type: "button", className: "cc-chat-pet-label", "aria-label": `星铃：${presentation.label}，切换空闲形态`,
+					type: "button", className: "cc-chat-pet-label", title: label, "aria-label": `星铃：${label}，切换空闲形态`,
 					"aria-haspopup": "menu", "aria-expanded": menuAnchor !== null,
 					onClick: (event) => setMenuAnchor(menuAnchor ? null : event.currentTarget)
-				}, h("span", { "aria-live": "polite" }, `星铃 · ${presentation.label}`), h("span", { "aria-hidden": true }, "⌄")),
+				}, h("span", { "aria-live": "polite" }, `星铃 · ${label}`), h("span", { "aria-hidden": true }, "⌄")),
 				h(PopMenu, {
 					anchor: menuAnchor, onClose: closeMenu, fitViewport: true,
 					items: Object.entries(MASCOT_ACTIVITIES).map(([key, label]) => ({
@@ -3114,7 +3118,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 		}
 
 		/** 会话头部：头像 + 名称 + 一行状态（运行中几个 Worker / 主会话说明）。 */
-		function SessionHead({ sessionId, useSessions }) {
+		function SessionHead({ sessionId, useSessions, useChat, useSessionStatus, useSession }) {
 			usePodConfig();
 			const summary = useSessions((s) => s.byId?.[sessionId]);
 			const isRouter = useSessions((s) => pickRouterId(s.byId) === sessionId);
@@ -3129,6 +3133,9 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const showMuse = useSessions((s) => museVisible(sessionId, s.byId));
 			const muse = museBusyCount(showMuse, useMuseTasks(null));
 			useModuleStatus();
+			const work = typeof useChat === "function" ? useChat((snapshot) => chatPetWork(snapshot?.legacy, summary?.running === true)) : "";
+			const pending = typeof useSessionStatus === "function" ? useSessionStatus((snapshot) => Boolean(snapshot.get(sessionId)?.pendingInteraction)) : false;
+			const failed = typeof useSession === "function" ? useSession((snapshot) => Boolean(snapshot?.lastAgentError || snapshot?.promptError)) : false;
 			if (summary == null || summary.blank === true) return null;
 			// Router 派完 Worker / Gemini / Muse 会先收尾这一轮，等它们回来再接着干；这段时间它自己不在运行，但不能显示「空闲」
 			const running = summary.running === true || workers > 0 || gemini > 0 || muse > 0;
@@ -3136,7 +3143,11 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const fallback = isRouter ? "主会话 · 什么都可以交给我" : summary.origin === "subagent" ? "Worker 会话" : moduleDesc ?? "空闲";
 			const status = oneLineStatus(isRouter ? null : summary, running, helperText(workers, gemini, muse), fallback);
 			return h("span", { className: "cc-head" },
-				summary.origin !== "subagent" && h(ConversationPet, { key: sessionId, sessionId, useSessions }),
+				summary.origin !== "subagent" && h(ConversationPet, {
+					key: sessionId, sessionId, useSessions, work, pending, failed,
+					progress: running ? oneLineStatus(summary, true, "", "") : "",
+					helpers: helperText(workers, gemini, muse)
+				}),
 				// 头像种子和侧栏一致：模块用模块名（侧栏也是按名字取色和排布），其他会话用会话 id
 				h(SessionAvatar, { id: pinnedSessions.has(sessionId) ? moduleNameOf(summary) : sessionId, isRouter, running, routerState, routerPulse }),
 				h("span", { className: "cc-head-t" },

@@ -1,7 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { initialMascot, MASCOT_SPRITES, MASCOT_SPRITE_FOR_POSE, mascotPoseForStatus, mascotTransition, MASCOT_ACTIVITIES, chatPetPresentation, petOverlaps, readMascotActivity, saveMascotActivity } from "../src/mascot.js";
+import { initialMascot, MASCOT_SPRITES, MASCOT_SPRITE_FOR_POSE, mascotPoseForStatus, mascotTransition, MASCOT_ACTIVITIES, chatPetPresentation, chatPetWork, chatPetBubble, petOverlaps, readMascotActivity, saveMascotActivity } from "../src/mascot.js";
+
+test("live work follows the latest task and stage, without copying reasoning or tool output", () => {
+	const chat = { nodes: [
+		{ kind: "user", content: [{ type: "text", text: "旧任务" }] },
+		{ kind: "user", content: [{ type: "text", text: "整理\n 本周计划" }, { type: "image", text: "不显示" }] }
+	], partial: { blocks: [{ kind: "reasoning", text: "private reasoning" }] }, runningCalls: [] };
+	assert.equal(chatPetWork(chat, true), "正在思考 · 整理 本周计划");
+	chat.runningCalls = [{ name: "web_search", argsRaw: "private tool args" }];
+	assert.equal(chatPetWork(chat, true), "正在查找资料 · 整理 本周计划");
+	chat.runningCalls = [];
+	chat.partial.blocks = [{ kind: "text", text: "本周安排如下" }];
+	assert.equal(chatPetWork(chat, true), "正在回复 · 整理 本周计划");
+	assert.equal(chatPetWork(chat, false), "");
+	assert.equal(chatPetWork(undefined, true), "");
+	chat.nodes = [{ kind: "user", content: [{ type: "text", text: "铃".repeat(1000) }] }];
+	assert.equal(Array.from(chatPetWork(chat, true).split(" · ")[1]).length, 100);
+});
+
+test("bubble prioritizes current progress and waiting states, then returns to selected idle costume", () => {
+	const live = { work: "正在回复 · 本周计划", progress: "正在核对日程" };
+	assert.equal(chatPetBubble("thinking", "sleep", live), "正在核对日程");
+	assert.equal(chatPetBubble("thinking", "sleep", { work: live.work }), live.work);
+	assert.equal(chatPetBubble("thinking", "sleep", { helpers: "2 个 Worker" }), "等待帮手 · 2 个 Worker");
+	assert.equal(chatPetBubble("thinking", "sleep", { ...live, pending: true }), "等待你确认");
+	assert.equal(chatPetBubble("done", "sleep", live), "完成啦");
+	assert.equal(chatPetBubble("idle", "sleep", live), "睡觉 · 待命");
+	assert.equal(chatPetBubble("idle", "sleep", { failed: true }), "遇到问题，等待重试");
+	assert.equal(chatPetBubble("thinking", "sleep"), "工作中");
+});
 
 test("idle costume survives hero-to-session remount and unavailable storage", () => {
 	const data = new Map();
