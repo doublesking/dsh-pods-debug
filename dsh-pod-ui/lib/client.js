@@ -1870,7 +1870,7 @@ function ensurableDirs(resolved) {
 		function usePendingBind(byId, bindSession) {
 			useEffect(() => {
 				const pending = pendingBind;
-				if (pending === null || typeof bindSession !== "function") return;
+				if (pending === null || pending.bindingId != null || typeof bindSession !== "function") return;
 				if (Date.now() - pending.since > PENDING_TTL_MS) {
 					endPending();
 					return;
@@ -1891,8 +1891,11 @@ function ensurableDirs(resolved) {
 				pending.sawDraft = true;
 				const summary = byId[current];
 				if (summary == null || summary.blank === true) return;
-				endPending();
-				bindSession(pending, current).catch((error) => console.error("pod-ui: 认领新会话失败", error));
+				// 改名、置顶与旧主会话退位完成前，继续保留明确的认领目标。
+				pending.bindingId = current;
+				bindSession(pending, current)
+					.catch((error) => console.error("pod-ui: 认领新会话失败", error))
+					.finally(() => { if (pendingBind === pending) endPending(); });
 			}, [byId, bindSession]);
 		}
 		function finishAutoReturn() {
@@ -4636,10 +4639,15 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 		/** 会话头部：头像 + 名称 + 一行状态（运行中几个 Worker / 主会话说明）。 */
 		function SessionHead({ sessionId, useSessions, useChat, useSessionStatus, useSession }) {
 			usePodConfig();
+			usePendingTick();
 			const summary = useSessions((s) => s.byId?.[sessionId]);
 			const isRouter = useSessions((s) => pickRouterId(s.byId) === sessionId);
-			// 新主会话先改名再置顶，交接期间不能闪回重复的身份块和旧布局。
-			const isMain = isRouter || summary?.origin !== "subagent" && moduleNameOf(summary) === MAIN_TITLE;
+			// 只认主会话及其正在交接的新目标，不能按普通会话的目录或标题猜身份。
+			const isMain = isRouter || pendingBind?.kind === "main" && (
+				pendingBind.bindingId === sessionId || summary?.origin !== "subagent"
+				&& !pendingBind.known.has(sessionId) && !pinnedSessions.has(sessionId)
+				&& (!summary?.cwd || summary.cwd.replace(/\/+$/, "") === pendingBind.dir)
+			);
 			const workers = useSessions((s) => {
 				let count = 0;
 				for (const child of Object.values(s.byId ?? {})) if (child?.parentId === sessionId && child.running === true) count += 1;
