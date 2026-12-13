@@ -3249,7 +3249,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 
 		/**
 		 * Router state: dispatch briefly when a Worker starts, thinking while anything runs.
-		 * With `withDone`, also flash "done" when a Worker finishes (the Pod glyph has that state; the mascot does not).
+			 * With `withDone`, flash "done" when the current reply and all helpers finish.
 		 * Returns [state, pulse]; pulse changes on every flash so one-shot animations can restart.
 		 */
 		/** scope："router" 只看主会话（Pod 字形用）；"current" 看当前打开的会话（吉祥物用，在模块里就跟着模块动）。 */
@@ -3261,20 +3261,22 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const [routerFlag, childText, owner, showMuse] = signature.split(":");
 			// 派出去的 Gemini / Muse 和 Worker 一样算「有帮手在跑」
 			const children = (Number(childText) || 0) + geminiBusyCount(owner || null, useGeminiTasks(null)) + museBusyCount(showMuse === "1", useMuseTasks(null));
-			const previous = useRef(children);
+			const busy = routerFlag === "true" || children > 0;
+			const previous = useRef({ children, busy });
 			const [flash, setFlash] = useState({ kind: null, key: 0 });
 			useEffect(() => {
-				if (children > previous.current) setFlash((f) => ({ kind: "dispatch", key: f.key + 1 }));
-				else if (withDone && children < previous.current) setFlash((f) => ({ kind: "done", key: f.key + 1 }));
-				previous.current = children;
-			}, [children, withDone]);
+				if (children > previous.current.children) setFlash((f) => ({ kind: "dispatch", key: f.key + 1 }));
+				else if (withDone && previous.current.busy && !busy) setFlash((f) => ({ kind: "done", key: f.key + 1 }));
+				else if (busy) setFlash((f) => f.kind === "done" ? { kind: null, key: f.key + 1 } : f);
+				previous.current = { children, busy };
+			}, [children, withDone, busy]);
 			useEffect(() => {
 				if (flash.kind === null) return void 0;
 				const timer = setTimeout(() => setFlash((f) => ({ ...f, kind: null })), flash.kind === "done" ? DONE_FLASH_MS : DISPATCH_FLASH_MS);
 				return () => clearTimeout(timer);
 			}, [flash.key]);
 			if (flash.kind !== null) return [flash.kind, flash.key];
-			return [routerFlag === "true" || children > 0 ? "thinking" : "idle", flash.key];
+			return [busy ? "thinking" : "idle", flash.key];
 		}
 
 		function useRouterState(useSessions) {
