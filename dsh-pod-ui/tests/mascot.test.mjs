@@ -11,6 +11,9 @@ test("idle costume survives hero-to-session remount and unavailable storage", ()
 	assert.equal(readMascotActivity(storage), "music");
 	assert.equal(chatPetPresentation("thinking", readMascotActivity(storage)).activity, "work");
 	assert.equal(readMascotActivity(storage), "music");
+	saveMascotActivity(storage, "sleep");
+	assert.equal(readMascotActivity(storage), "sleep");
+	assert.equal(chatPetPresentation("thinking", "sleep").activity, "work");
 	saveMascotActivity(storage, "invalid");
 	assert.equal(readMascotActivity(storage), "auto");
 	const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
@@ -39,7 +42,7 @@ test("the pet fades only when a message intersects its artwork", () => {
 	assert.equal(petOverlaps(pet, [{ left: 120, right: 140, top: 100, bottom: 120 }]), true);
 });
 
-test("all five activity costumes are transparent bundled WebP assets", () => {
+test("all activity costumes including sleep are transparent bundled WebP assets", () => {
 	for (const activity of Object.keys(MASCOT_ACTIVITIES).filter((key) => key !== "auto")) {
 		const asset = readFileSync(new URL(`../assets/xingling-activity-${activity}.webp`, import.meta.url));
 		assert.equal(asset.toString("ascii", 0, 4), "RIFF");

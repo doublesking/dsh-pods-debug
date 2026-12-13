@@ -5,7 +5,8 @@ export const MASCOT_ACTIVITIES = Object.freeze({
 	refine: "完善",
 	learn: "学习",
 	eat: "干饭",
-	music: "听音乐"
+	music: "听音乐",
+	sleep: "睡觉"
 });
 
 const MASCOT_ACTIVITY_KEY = "cc-pet-activity";

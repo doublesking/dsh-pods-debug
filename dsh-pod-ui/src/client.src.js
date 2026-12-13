@@ -1798,7 +1798,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 
 		/**
 		 * Router state: dispatch briefly when a Worker starts, thinking while anything runs.
-			 * With `withDone`, flash "done" when the current reply and all helpers finish.
+		 * With `withDone`, flash "done" when the current reply and all helpers finish.
 		 * Returns [state, pulse]; pulse changes on every flash so one-shot animations can restart.
 		 */
 		/** scope："router" 只看主会话（Pod 字形用）；"current" 看当前打开的会话（吉祥物用，在模块里就跟着模块动）。 */
