@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.0
+
+- 增强 `deploy/install.sh --with-auth`：在运行中的 `dsh-<profile>.service` 内调用时自动通过 `systemd-run --user` 脱离当前 cgroup 完成停服安装与重启，避免在 DSH 对话中安装登录插件时中断自身。
+- 新增 `deploy/uninstall.sh`：卸载前自动清理 `pnpm-workspace.yaml` 中的 `patchedDependencies`，解决 `dsh plugin remove dsh-auth-gate` 报 `ERR_PNPM_UNUSED_PATCH` 的问题，并支持 `--purge-work`。
+- 更新 `README.md` 安装路径为 `~/dsh-pods-debug`（避免在 DSH 内 clone 污染 `~/work`），补充卸载说明并同步顶部版本号。
+
 ## 2.5.0
 
 - 修复 `pod-gemini/egress-proxy.mjs` 展开形式 IPv6（如 `0:0:0:0:0:0:0:1`、展开的 IPv4-mapped / NAT64 / 6to4 地址）绕过出站封锁的安全漏洞，并补齐单元测试。

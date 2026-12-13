@@ -77,3 +77,82 @@ test("custom DSH_HOME never stops or restarts the live user systemd unit", async
 	});
 	assert.match(liveTrailingSlash, /systemctl --user stop dsh-web\.service/);
 });
+
+test("with-auth inside dsh-<profile>.service cgroup detaches via systemd-run instead of stopping itself", async () => {
+	const { mkdtempSync, writeFileSync, chmodSync } = await import("node:fs");
+	const { tmpdir } = await import("node:os");
+	const dir = mkdtempSync(join(tmpdir(), "pod-detach-"));
+	const fakeBin = join(dir, "bin");
+	const { mkdirSync } = await import("node:fs");
+	mkdirSync(fakeBin, { recursive: true });
+	for (const cmd of ["systemctl", "systemd-run"]) {
+		const p = join(fakeBin, cmd);
+		writeFileSync(p, "#!/usr/bin/env bash\nexit 0\n");
+		chmodSync(p, 0o755);
+	}
+	const cgroupFile = join(dir, "cgroup");
+	writeFileSync(cgroupFile, "0::/user.slice/user-1000.slice/user@1000.service/app.slice/dsh-web.service\n");
+	const out = execFileSync("bash", [script, "--dry-run", "--yes", "--with-auth", "--auth-http", "--auth-origin", "http://100.64.0.5:3083"], {
+		encoding: "utf8",
+		env: { ...process.env, HOME: "/home/u", DSH_HOME: "/home/u/.dsh", DSH_CGROUP_FILE: cgroupFile, DSH_PROFILE: "web", PATH: `${fakeBin}:${process.env.PATH}` },
+		stdio: ["ignore", "pipe", "pipe"]
+	});
+	assert.match(out, /detaching auth install into a transient systemd unit/);
+	assert.match(out, /\+ systemd-run --user --collect --unit=dsh-pods-install-web-/);
+	assert.match(out, /--auth-http --auth-origin http:\/\/100\.64\.0\.5:3083/);
+	assert.doesNotMatch(out, /systemctl --user stop/);
+});
+
+test("uninstall.sh strips dsh-auth-gate patchedDependencies before removing plugins", async () => {
+	const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, existsSync } = await import("node:fs");
+	const { tmpdir } = await import("node:os");
+	const uninstallScript = join(dirname(fileURLToPath(import.meta.url)), "..", "uninstall.sh");
+	const home = mkdtempSync(join(tmpdir(), "pod-uninstall-"));
+	const profileDir = join(home, ".dsh/profiles/web");
+	const pluginDir = join(home, "plugins");
+	mkdirSync(join(profileDir, "patches"), { recursive: true });
+	mkdirSync(join(pluginDir, "dsh-pod-ui"), { recursive: true });
+	writeFileSync(join(profileDir, "patches/dsh-auth-gate@0.23.1.patch"), "patch");
+	writeFileSync(join(profileDir, "pnpm-workspace.yaml"), "packages:\n  - .\npatchedDependencies:\n  dsh-auth-gate@0.23.1: patches/dsh-auth-gate@0.23.1.patch\n");
+	writeFileSync(join(profileDir, "package.json"), JSON.stringify({ dependencies: { "dsh-pod-ui": "link:...", "dsh-auth-gate": "0.23.1" } }));
+	const fakeDsh = join(home, "fake-dsh");
+	const logFile = join(home, "dsh.log");
+	writeFileSync(fakeDsh, `#!/usr/bin/env bash\n# Fail if patchedDependencies still lists dsh-auth-gate when remove runs\ngrep -qs "dsh-auth-gate@0.23.1:" "${profileDir}/pnpm-workspace.yaml" && exit 99\necho "$*" >> "${logFile}"\n`);
+	chmodSync(fakeDsh, 0o755);
+	execFileSync("bash", [uninstallScript, "--profile", "web"], {
+		encoding: "utf8",
+		env: { ...process.env, HOME: home, DSH_HOME: join(home, ".dsh"), DSH_BIN: fakeDsh, POD_PLUGIN_DIR: pluginDir },
+		stdio: ["ignore", "pipe", "pipe"]
+	});
+	const wsAfter = readFileSync(join(profileDir, "pnpm-workspace.yaml"), "utf8");
+	assert.doesNotMatch(wsAfter, /patchedDependencies/);
+	assert.doesNotMatch(wsAfter, /dsh-auth-gate@0\.23\.1/);
+	assert.equal(readFileSync(logFile, "utf8").trim(), "plugin --profile web remove dsh-pod-ui dsh-auth-gate");
+	assert.equal(existsSync(join(profileDir, "patches/dsh-auth-gate@0.23.1.patch")), false);
+	assert.equal(existsSync(join(pluginDir, "dsh-pod-ui")), false);
+});
+
+test("uninstall.sh keeps shared plugins/dsh-pod-ui when another profile still uses it", async () => {
+	const { mkdtempSync, mkdirSync, writeFileSync, chmodSync, existsSync } = await import("node:fs");
+	const { tmpdir } = await import("node:os");
+	const uninstallScript = join(dirname(fileURLToPath(import.meta.url)), "..", "uninstall.sh");
+	const home = mkdtempSync(join(tmpdir(), "pod-uninstall-shared-"));
+	const webDir = join(home, ".dsh/profiles/web");
+	const otherDir = join(home, ".dsh/profiles/personal");
+	const pluginDir = join(home, "plugins");
+	mkdirSync(webDir, { recursive: true });
+	mkdirSync(otherDir, { recursive: true });
+	mkdirSync(join(pluginDir, "dsh-pod-ui"), { recursive: true });
+	writeFileSync(join(webDir, "package.json"), JSON.stringify({ dependencies: { "dsh-pod-ui": "link:..." } }));
+	writeFileSync(join(otherDir, "package.json"), JSON.stringify({ dependencies: { "dsh-pod-ui": "link:..." } }));
+	const fakeDsh = join(home, "fake-dsh");
+	writeFileSync(fakeDsh, "#!/usr/bin/env bash\nexit 0\n");
+	chmodSync(fakeDsh, 0o755);
+	const out = execFileSync("bash", [uninstallScript, "--profile", "web"], {
+		encoding: "utf8",
+		env: { ...process.env, HOME: home, DSH_HOME: join(home, ".dsh"), DSH_BIN: fakeDsh, POD_PLUGIN_DIR: pluginDir },
+		stdio: ["ignore", "pipe", "pipe"]
+	});
+	assert.match(out, /keep .*dsh-pod-ui \(still referenced by another profile\)/);
+	assert.equal(existsSync(join(pluginDir, "dsh-pod-ui")), true);
+});
