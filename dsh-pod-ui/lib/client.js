@@ -1309,6 +1309,18 @@ const MASCOT_ACTIVITIES = Object.freeze({
 	music: "听音乐"
 });
 
+const MASCOT_ACTIVITY_KEY = "cc-pet-activity";
+function readMascotActivity(storage) {
+	try {
+		const value = storage?.getItem(MASCOT_ACTIVITY_KEY);
+		return Object.hasOwn(MASCOT_ACTIVITIES, value) ? value : "auto";
+	} catch { return "auto"; }
+}
+
+function saveMascotActivity(storage, activity) {
+	try { storage?.setItem(MASCOT_ACTIVITY_KEY, activity); } catch {}
+}
+
 // 装扮只在空闲时生效，真实任务状态始终优先，不能把工作中的 Pod 画成在休息。
 function chatPetPresentation(status, activity = "auto") {
 	if (status === "dispatch") return { activity: "work", label: "分工中", busy: true };
@@ -4496,7 +4508,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const artRef = useRef(null);
 			const [position, setPosition] = useState(null);
 			const [overlap, setOverlap] = useState(false);
-			const [activity, setActivity] = useState("auto");
+			const [activity, setActivity] = useState(() => readMascotActivity(guideStorage()));
 			const [menuAnchor, setMenuAnchor] = useState(null);
 			const closeMenu = useCallback(() => setMenuAnchor(null), []);
 			const [state] = useRouterStatus(useSessions, true, "current");
@@ -4554,7 +4566,10 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				h(PopMenu, {
 					anchor: menuAnchor, onClose: closeMenu,
 					items: Object.entries(MASCOT_ACTIVITIES).map(([key, label]) => ({
-						label, checked: key === activity, hint: "空闲形态", onSelect: () => setActivity(key)
+						label, checked: key === activity, hint: "空闲形态", onSelect: () => {
+							setActivity(key);
+							saveMascotActivity(guideStorage(), key);
+						}
 					}))
 				})), document.body));
 		}

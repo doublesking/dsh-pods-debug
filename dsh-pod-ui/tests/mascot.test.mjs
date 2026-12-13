@@ -1,7 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { initialMascot, MASCOT_SPRITES, MASCOT_SPRITE_FOR_POSE, mascotPoseForStatus, mascotTransition, MASCOT_ACTIVITIES, chatPetPresentation, petOverlaps } from "../src/mascot.js";
+import { initialMascot, MASCOT_SPRITES, MASCOT_SPRITE_FOR_POSE, mascotPoseForStatus, mascotTransition, MASCOT_ACTIVITIES, chatPetPresentation, petOverlaps, readMascotActivity, saveMascotActivity } from "../src/mascot.js";
+
+test("idle costume survives hero-to-session remount and unavailable storage", () => {
+	const data = new Map();
+	const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+	assert.equal(readMascotActivity(storage), "auto");
+	saveMascotActivity(storage, "music");
+	assert.equal(readMascotActivity(storage), "music");
+	assert.equal(chatPetPresentation("thinking", readMascotActivity(storage)).activity, "work");
+	assert.equal(readMascotActivity(storage), "music");
+	saveMascotActivity(storage, "invalid");
+	assert.equal(readMascotActivity(storage), "auto");
+	const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+	assert.equal(readMascotActivity(blocked), "auto");
+	assert.doesNotThrow(() => saveMascotActivity(blocked, "eat"));
+	assert.equal(readMascotActivity(null), "auto");
+});
 
 test("actual work overrides every idle costume and completion is visible", () => {
 	for (const activity of [...Object.keys(MASCOT_ACTIVITIES), "invalid"]) {

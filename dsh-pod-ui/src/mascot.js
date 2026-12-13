@@ -8,6 +8,18 @@ export const MASCOT_ACTIVITIES = Object.freeze({
 	music: "听音乐"
 });
 
+const MASCOT_ACTIVITY_KEY = "cc-pet-activity";
+export function readMascotActivity(storage) {
+	try {
+		const value = storage?.getItem(MASCOT_ACTIVITY_KEY);
+		return Object.hasOwn(MASCOT_ACTIVITIES, value) ? value : "auto";
+	} catch { return "auto"; }
+}
+
+export function saveMascotActivity(storage, activity) {
+	try { storage?.setItem(MASCOT_ACTIVITY_KEY, activity); } catch {}
+}
+
 // 装扮只在空闲时生效，真实任务状态始终优先，不能把工作中的 Pod 画成在休息。
 export function chatPetPresentation(status, activity = "auto") {
 	if (status === "dispatch") return { activity: "work", label: "分工中", busy: true };
