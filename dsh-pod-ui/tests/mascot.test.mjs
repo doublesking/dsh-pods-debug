@@ -78,6 +78,9 @@ test("only messages intersecting the pet region should be dimmed", () => {
 	assert.equal(petOverlaps(pet, [{ left: 0, right: 100, top: 80, bottom: 196 }]), false);
 	assert.equal(petOverlaps(pet, [{ left: 0, right: 300, top: 100, bottom: 220 }]), true);
 	assert.equal(petOverlaps(pet, [{ left: 120, right: 140, top: 100, bottom: 120 }]), true);
+	const message = { left: 0, right: 300, top: 100, bottom: 400 };
+	assert.equal(petOverlaps(pet, [message], { left: 0, right: 300, top: 210, bottom: 600 }), false);
+	assert.equal(petOverlaps(pet, [message], { left: 0, right: 300, top: 120, bottom: 600 }), true);
 });
 
 test("all activity costumes including sleep are transparent bundled WebP assets", () => {

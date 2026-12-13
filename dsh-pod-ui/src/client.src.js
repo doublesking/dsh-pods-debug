@@ -3072,10 +3072,12 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					setPosition((prev) => prev?.left === next.left && prev?.top === next.top ? prev : next);
 					if (petRef.current) {
 						const rect = petRef.current.getBoundingClientRect();
+						// 标题栏下方才是原生消息视口，裁掉的部分不能触发淡化。
+						const viewport = { left: 0, right: innerWidth, top: header ? r.bottom : 0, bottom: innerHeight };
 						for (const message of flow?.querySelectorAll('[data-chat-flow-kind]') ?? []) {
 							// 只淡化最外层消息一次，避免嵌套工具卡片透明度叠乘。
 							if (message.parentElement?.closest('[data-chat-flow-kind]')) continue;
-							message.toggleAttribute("data-cc-pet-dimmed", petOverlaps(rect, [message.getBoundingClientRect()]));
+							message.toggleAttribute("data-cc-pet-dimmed", petOverlaps(rect, [message.getBoundingClientRect()], viewport));
 						}
 					}
 				};

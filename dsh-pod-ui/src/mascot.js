@@ -65,8 +65,11 @@ export function chatPetBubble(status, activity, { work = "", progress = "", help
 	return chatPetPresentation(status, activity).label;
 }
 
-export function petOverlaps(pet, messages) {
-	return messages.some((r) => r.right > pet.left && r.left < pet.right && r.bottom > pet.top && r.top < pet.bottom);
+export function petOverlaps(pet, messages, viewport = pet) {
+	const left = Math.max(pet.left, viewport.left), right = Math.min(pet.right, viewport.right);
+	const top = Math.max(pet.top, viewport.top), bottom = Math.min(pet.bottom, viewport.bottom);
+	if (left >= right || top >= bottom) return false;
+	return messages.some((r) => r.right > left && r.left < right && r.bottom > top && r.top < bottom);
 }
 export const MASCOT_SPRITES = Object.freeze({
 	idle: { frames: 6, ms: 1800 },
