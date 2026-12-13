@@ -3133,7 +3133,8 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const showMuse = useSessions((s) => museVisible(sessionId, s.byId));
 			const muse = museBusyCount(showMuse, useMuseTasks(null));
 			useModuleStatus();
-			const work = typeof useChat === "function" ? useChat((snapshot) => chatPetWork(snapshot?.legacy, summary?.running === true)) : "";
+			const submission = typeof useSession === "function" ? useSession((snapshot) => snapshot?.pendingSubmissions?.findLast((entry) => entry.placement === "transcript")) : undefined;
+			const work = typeof useChat === "function" ? useChat((snapshot) => chatPetWork(snapshot?.legacy, summary?.running === true, submission)) : "";
 			const pending = typeof useSessionStatus === "function" ? useSessionStatus((snapshot) => Boolean(snapshot.get(sessionId)?.pendingInteraction)) : false;
 			const failed = typeof useSession === "function" ? useSession((snapshot) => Boolean(snapshot?.lastAgentError || snapshot?.promptError)) : false;
 			if (summary == null || summary.blank === true) return null;

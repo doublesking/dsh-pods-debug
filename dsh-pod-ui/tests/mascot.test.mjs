@@ -32,6 +32,15 @@ test("bubble prioritizes current progress and waiting states, then returns to se
 	assert.equal(chatPetBubble("thinking", "sleep"), "工作中");
 });
 
+test("an accepted next prompt replaces the previous task before durable chat events arrive", () => {
+	const chat = { nodes: [{ kind: "user", time: 100, content: [{ type: "text", text: "旧任务" }] }], runningCalls: [] };
+	assert.equal(chatPetWork(chat, true, { time: 200, text: "新任务" }), "正在接收任务 · 新任务");
+	chat.turnTimings = new Map([[2, { startTime: 190 }]]);
+	assert.equal(chatPetWork(chat, true), "正在处理");
+	chat.nodes.push({ kind: "user", time: 210, content: [{ type: "text", text: "新任务" }] });
+	assert.equal(chatPetWork(chat, true, { time: 200, text: "新任务" }), "正在处理 · 新任务");
+});
+
 test("idle costume survives hero-to-session remount and unavailable storage", () => {
 	const data = new Map();
 	const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };

@@ -31,14 +31,19 @@ export function chatPetPresentation(status, activity = "auto") {
 }
 
 // 只读公开聊天视图的任务和阶段，不展示思维链、命令参数或工具输出。
-export function chatPetWork(chat, running) {
+export function chatPetWork(chat, running, submission) {
 	if (!running || !chat) return "";
 	const prompt = (chat.nodes ?? []).findLast((node) => node.kind === "user");
-	const text = (prompt?.content ?? []).filter((block) => block.type === "text").map((block) => block.text).join(" ");
+	let turnStart = 0;
+	for (const timing of chat.turnTimings?.values() ?? []) turnStart = Math.max(turnStart, timing.startTime);
+	const incoming = submission && submission.time > (prompt?.time ?? -Infinity);
+	const text = incoming ? submission.text : (prompt?.time < turnStart ? [] : prompt?.content ?? [])
+		.filter((block) => block.type === "text").map((block) => block.text).join(" ");
 	const task = Array.from(text.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim()).slice(0, 100).join("");
-	const call = chat.runningCalls?.at(-1);
+	const call = incoming ? null : chat.runningCalls?.at(-1);
 	let stage = "正在处理";
-	if (call) {
+	if (incoming) stage = "正在接收任务";
+	else if (call) {
 		const name = String(call.name ?? "").toLowerCase();
 		stage = /subagent|delegate/.test(name) ? "正在分工"
 			: /search|browse|fetch/.test(name) ? "正在查找资料"
