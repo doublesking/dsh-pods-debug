@@ -4,12 +4,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { POD_ONBOARDING } from "../src/onboarding.js";
-import { MASCOT_SPRITES } from "../src/mascot.js";
+import { MASCOT_SPRITES, MASCOT_ACTIVITIES } from "../src/mascot.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assetsDir = join(root, "assets");
 const required = [
 	...new Set(Object.values(POD_ONBOARDING).map(({ portrait }) => portrait)),
+	...Object.keys(MASCOT_ACTIVITIES).filter((key) => key !== "auto").map((key) => `xingling-activity-${key}`),
 	...Object.keys(MASCOT_SPRITES).map((state) => `xingling-sprite-${state}`)
 ];
 const assets = Object.fromEntries(Array.from(required, (key) => [
