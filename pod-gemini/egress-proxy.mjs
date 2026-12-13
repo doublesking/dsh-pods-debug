@@ -6,12 +6,8 @@
 import net from "node:net";
 import dns from "node:dns/promises";
 import fs from "node:fs";
-
-const SOCK = process.argv[2];
-if (!SOCK) {
-	console.error("egress-proxy: 缺少套接字路径");
-	process.exit(2);
-}
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const BLOCKED_V4 = [
 	["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
@@ -20,12 +16,59 @@ const BLOCKED_V4 = [
 const toInt = (ip) => ip.split(".").reduce((a, b) => (a << 8) + Number(b), 0) >>> 0;
 const inV4 = (ip, [base, bits]) => bits === 0 || (toInt(ip) >>> (32 - bits)) === (toInt(base) >>> (32 - bits));
 
-function isBlocked(address, family) {
-	if (family === 4) return BLOCKED_V4.some((r) => inV4(address, r));
-	const a = address.toLowerCase();
-	if (a === "::" || a === "::1") return true;
-	if (a.startsWith("::ffff:")) return isBlocked(a.slice(7), 4);
-	return /^(fc|fd|fe8|fe9|fea|feb|ff)/.test(a) || a.startsWith("64:ff9b:") || a.startsWith("2001:db8");
+export function parseIPv6(raw) {
+	const cleaned = String(raw || "").toLowerCase().split("%")[0];
+	if (!cleaned) return null;
+	let input = cleaned;
+	const lastColon = input.lastIndexOf(":");
+	if (lastColon >= 0 && input.slice(lastColon + 1).includes(".")) {
+		const v4 = input.slice(lastColon + 1);
+		if (net.isIP(v4) !== 4) return null;
+		const n = toInt(v4);
+		input = `${input.slice(0, lastColon + 1)}${((n >>> 16) & 0xffff).toString(16)}:${(n & 0xffff).toString(16)}`;
+	}
+	const halves = input.split("::");
+	if (halves.length > 2) return null;
+	const left = halves[0] ? halves[0].split(":") : [];
+	const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+	const missing = 8 - (left.length + right.length);
+	if (halves.length === 1 ? missing !== 0 : missing < 0) return null;
+	const parts = halves.length === 2 ? [...left, ...Array(missing).fill("0"), ...right] : left;
+	if (parts.length !== 8) return null;
+	const words = new Uint16Array(8);
+	for (let i = 0; i < 8; i++) {
+		if (!/^[0-9a-f]{1,4}$/.test(parts[i])) return null;
+		words[i] = parseInt(parts[i], 16);
+	}
+	return words;
+}
+
+const wordsToV4 = (hi, lo) => `${(hi >>> 8) & 0xff}.${hi & 0xff}.${(lo >>> 8) & 0xff}.${lo & 0xff}`;
+
+export function isBlocked(address, family) {
+	if (family === 4) return net.isIP(address) !== 4 || BLOCKED_V4.some((r) => inV4(address, r));
+	const w = parseIPv6(address);
+	if (!w) return true;
+	const zero0to5 = w[0] === 0 && w[1] === 0 && w[2] === 0 && w[3] === 0 && w[4] === 0 && w[5] === 0;
+	if (zero0to5 && w[6] === 0 && (w[7] === 0 || w[7] === 1)) return true;
+	// ::ffff:0:0/96 (IPv4-mapped)
+	if (w[0] === 0 && w[1] === 0 && w[2] === 0 && w[3] === 0 && w[4] === 0 && w[5] === 0xffff) {
+		return isBlocked(wordsToV4(w[6], w[7]), 4);
+	}
+	// ::ffff:0:0:0/96 (IPv4-translated)
+	if (w[0] === 0 && w[1] === 0 && w[2] === 0 && w[3] === 0 && w[4] === 0xffff && w[5] === 0) {
+		return isBlocked(wordsToV4(w[6], w[7]), 4);
+	}
+	// 64:ff9b::/96 and 64:ff9b:1::/48 (NAT64)
+	if (w[0] === 0x0064 && w[1] === 0xff9b && (w[2] === 0x0001 || (w[2] === 0 && w[3] === 0 && w[4] === 0 && w[5] === 0))) return true;
+	// 100::/64 (discard-only)
+	if (w[0] === 0x0100 && w[1] === 0 && w[2] === 0 && w[3] === 0) return true;
+	// 2001:db8::/32 (documentation)
+	if (w[0] === 0x2001 && w[1] === 0x0db8) return true;
+	// 2002::/16 (6to4)
+	if (w[0] === 0x2002) return isBlocked(wordsToV4(w[1], w[2]), 4);
+	// fc00::/7 (ULA), fe80::/10 (link-local), ff00::/8 (multicast)
+	return (w[0] & 0xfe00) === 0xfc00 || (w[0] & 0xffc0) === 0xfe80 || (w[0] & 0xff00) === 0xff00;
 }
 
 function reply(sock, code, text) {
@@ -76,7 +119,20 @@ async function handle(client) {
 	client.on("error", () => {});
 }
 
-try { fs.unlinkSync(SOCK); } catch {}
-const server = net.createServer(handle);
-server.listen(SOCK, () => fs.chmodSync(SOCK, 0o600));
-for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => { server.close(); try { fs.unlinkSync(SOCK); } catch {} process.exit(0); });
+const isEntrypoint = (() => {
+	if (!process.argv[1]) return false;
+	try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); }
+	catch { return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url); }
+})();
+
+if (isEntrypoint) {
+	const SOCK = process.argv[2];
+	if (!SOCK) {
+		console.error("egress-proxy: 缺少套接字路径");
+		process.exit(2);
+	}
+	try { fs.unlinkSync(SOCK); } catch {}
+	const server = net.createServer(handle);
+	server.listen(SOCK, () => fs.chmodSync(SOCK, 0o600));
+	for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => { server.close(); try { fs.unlinkSync(SOCK); } catch {} process.exit(0); });
+}

@@ -47,3 +47,33 @@ test("only a top-level [] counts as dsh's empty patch list", async () => {
 	writeFileSync(patch, "[]");
 	assert.match(dry(), /drop the empty list[\s\S]*- id: agent-instructions/);
 });
+
+test("missing value for --profile or --auth-origin exits with status 2", () => {
+	for (const flag of ["--profile", "--auth-origin"]) {
+		assert.throws(
+			() => execFileSync("bash", [script, "--dry-run", flag], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }),
+			(err) => err.status === 2 && new RegExp(`${flag} requires a value`).test(err.stderr)
+		);
+	}
+});
+
+test("custom DSH_HOME never stops or restarts the live user systemd unit", async () => {
+	const { mkdtempSync, mkdirSync, writeFileSync, chmodSync } = await import("node:fs");
+	const { tmpdir } = await import("node:os");
+	const fakeBin = mkdtempSync(join(tmpdir(), "pod-fakebin-"));
+	const ctl = join(fakeBin, "systemctl");
+	writeFileSync(ctl, "#!/usr/bin/env bash\nexit 0\n");
+	chmodSync(ctl, 0o755);
+	const out = execFileSync("bash", [script, "--dry-run", "--yes", "--with-auth"], {
+		encoding: "utf8",
+		env: { ...process.env, HOME: "/home/u", DSH_HOME: "/tmp/isolated-dsh", DSH_PROFILE: "web", PATH: `${fakeBin}:${process.env.PATH}` },
+		stdio: ["ignore", "pipe", "pipe"]
+	});
+	assert.doesNotMatch(out, /systemctl --user stop/);
+	const liveTrailingSlash = execFileSync("bash", [script, "--dry-run", "--yes", "--with-auth"], {
+		encoding: "utf8",
+		env: { ...process.env, HOME: "/home/u", DSH_HOME: "/home/u/.dsh/", DSH_PROFILE: "web", PATH: `${fakeBin}:${process.env.PATH}` },
+		stdio: ["ignore", "pipe", "pipe"]
+	});
+	assert.match(liveTrailingSlash, /systemctl --user stop dsh-web\.service/);
+});

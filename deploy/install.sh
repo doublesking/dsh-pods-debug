@@ -26,10 +26,10 @@ usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
-		--profile) PROFILE="$2"; shift ;;
+		--profile) [[ $# -ge 2 ]] || { echo "--profile requires a value" >&2; exit 2; }; PROFILE="$2"; shift ;;
 		--with-auth) AUTH=1 ;; --no-auth) AUTH=0 ;;
 		--auth-http) AUTH_COOKIE_SECURE=false ;;
-		--auth-origin) AUTH_ORIGIN="$2"; shift ;;
+		--auth-origin) [[ $# -ge 2 ]] || { echo "--auth-origin requires a value" >&2; exit 2; }; AUTH_ORIGIN="$2"; shift ;;
 		--with-email) EMAIL=1 ;; --no-email) EMAIL=0 ;;
 		--with-agy) AGY=1 ;; --no-agy) AGY=0 ;;
 		-y|--yes) ASSUME_YES=1 ;;
@@ -121,8 +121,9 @@ if [[ "$AUTH" == 1 ]]; then
 	profile_dir="$DSH_HOME_DIR/profiles/$PROFILE"
 	service="dsh-$PROFILE.service"
 	restart=0
-	# dsh hot-loads plugins into a running instance and can half-load the gate, locking everyone out: install with dsh stopped
-	if systemctl --user is-active --quiet "$service" 2>/dev/null; then
+	# dsh hot-loads plugins into a running instance and can half-load the gate, locking everyone out: install with dsh stopped.
+	# Only touch the real user unit when installing into the user's own $HOME/.dsh (not a custom DSH_HOME test dir).
+	if [[ "${DSH_HOME_DIR%/}" == "${HOME%/}/.dsh" ]] && systemctl --user is-active --quiet "$service" 2>/dev/null; then
 		restart=1
 		run systemctl --user stop "$service"
 		[[ $DRY_RUN -eq 1 ]] || trap 'systemctl --user start "$service"' EXIT

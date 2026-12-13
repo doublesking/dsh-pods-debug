@@ -115,7 +115,7 @@ check_ports() {
 	known="$( { printf '%s\n' "${EXPECTED_PORTS[@]}" | cut -d'|' -f1; printf '%s\n' "127.0.0.1:44321" "::1:44321" "*:111"; } \
 		| while IFS= read -r raw; do [ -n "$raw" ] && norm_addr "$raw"; done | sort -u)"
 	extra="$(grep -vxF -f <(printf '%s\n' "$known") <<<"$listening" \
-		| grep -vE '^(100\.100\.1\.6:|fd7a:115c:a1e0:)' | tr '\n' ' ')"
+		| grep -vE '^(100\.64\.0\.6:|fd7a:115c:a1e0:)' | tr '\n' ' ')"
 	[ -n "${extra// /}" ] && add WARN "新监听" "预期之外：$extra"
 }
 
