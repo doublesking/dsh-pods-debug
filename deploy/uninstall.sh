@@ -95,7 +95,20 @@ if [[ ${#to_remove[@]} -gt 0 ]]; then
 fi
 
 run rm -f "$profile_dir/patches/dsh-auth-gate@0.23.1.patch"
-run rm -rf "$PLUGIN_DIR/dsh-pod-ui"
+ui_in_use=0
+for other_pkg in "$DSH_HOME_DIR"/profiles/*/package.json; do
+	[[ -f "$other_pkg" ]] || continue
+	[[ "$(dirname "$other_pkg")" == "$profile_dir" ]] && continue
+	if grep -qs '"dsh-pod-ui"' "$other_pkg"; then
+		ui_in_use=1
+		break
+	fi
+done
+if [[ $ui_in_use -eq 1 ]]; then
+	echo "= keep $PLUGIN_DIR/dsh-pod-ui (still referenced by another profile)"
+else
+	run rm -rf "$PLUGIN_DIR/dsh-pod-ui"
+fi
 
 if [[ $PURGE_WORK -eq 1 ]]; then
 	for module in "${MODULES[@]}"; do

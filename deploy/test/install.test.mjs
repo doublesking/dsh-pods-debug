@@ -131,3 +131,28 @@ test("uninstall.sh strips dsh-auth-gate patchedDependencies before removing plug
 	assert.equal(existsSync(join(profileDir, "patches/dsh-auth-gate@0.23.1.patch")), false);
 	assert.equal(existsSync(join(pluginDir, "dsh-pod-ui")), false);
 });
+
+test("uninstall.sh keeps shared plugins/dsh-pod-ui when another profile still uses it", async () => {
+	const { mkdtempSync, mkdirSync, writeFileSync, chmodSync, existsSync } = await import("node:fs");
+	const { tmpdir } = await import("node:os");
+	const uninstallScript = join(dirname(fileURLToPath(import.meta.url)), "..", "uninstall.sh");
+	const home = mkdtempSync(join(tmpdir(), "pod-uninstall-shared-"));
+	const webDir = join(home, ".dsh/profiles/web");
+	const otherDir = join(home, ".dsh/profiles/personal");
+	const pluginDir = join(home, "plugins");
+	mkdirSync(webDir, { recursive: true });
+	mkdirSync(otherDir, { recursive: true });
+	mkdirSync(join(pluginDir, "dsh-pod-ui"), { recursive: true });
+	writeFileSync(join(webDir, "package.json"), JSON.stringify({ dependencies: { "dsh-pod-ui": "link:..." } }));
+	writeFileSync(join(otherDir, "package.json"), JSON.stringify({ dependencies: { "dsh-pod-ui": "link:..." } }));
+	const fakeDsh = join(home, "fake-dsh");
+	writeFileSync(fakeDsh, "#!/usr/bin/env bash\nexit 0\n");
+	chmodSync(fakeDsh, 0o755);
+	const out = execFileSync("bash", [uninstallScript, "--profile", "web"], {
+		encoding: "utf8",
+		env: { ...process.env, HOME: home, DSH_HOME: join(home, ".dsh"), DSH_BIN: fakeDsh, POD_PLUGIN_DIR: pluginDir },
+		stdio: ["ignore", "pipe", "pipe"]
+	});
+	assert.match(out, /keep .*dsh-pod-ui \(still referenced by another profile\)/);
+	assert.equal(existsSync(join(pluginDir, "dsh-pod-ui")), true);
+});
