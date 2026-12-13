@@ -123,7 +123,7 @@ if [[ "$AUTH" == 1 ]]; then
 	restart=0
 	# dsh hot-loads plugins into a running instance and can half-load the gate, locking everyone out: install with dsh stopped.
 	# Only touch the real user unit when installing into the user's own $HOME/.dsh (not a custom DSH_HOME test dir).
-	if [[ "$DSH_HOME_DIR" == "$HOME/.dsh" ]] && systemctl --user is-active --quiet "$service" 2>/dev/null; then
+	if [[ "${DSH_HOME_DIR%/}" == "${HOME%/}/.dsh" ]] && systemctl --user is-active --quiet "$service" 2>/dev/null; then
 		restart=1
 		run systemctl --user stop "$service"
 		[[ $DRY_RUN -eq 1 ]] || trap 'systemctl --user start "$service"' EXIT

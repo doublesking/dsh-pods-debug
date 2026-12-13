@@ -70,4 +70,10 @@ test("custom DSH_HOME never stops or restarts the live user systemd unit", async
 		stdio: ["ignore", "pipe", "pipe"]
 	});
 	assert.doesNotMatch(out, /systemctl --user stop/);
+	const liveTrailingSlash = execFileSync("bash", [script, "--dry-run", "--yes", "--with-auth"], {
+		encoding: "utf8",
+		env: { ...process.env, HOME: "/home/u", DSH_HOME: "/home/u/.dsh/", DSH_PROFILE: "web", PATH: `${fakeBin}:${process.env.PATH}` },
+		stdio: ["ignore", "pipe", "pipe"]
+	});
+	assert.match(liveTrailingSlash, /systemctl --user stop dsh-web\.service/);
 });
