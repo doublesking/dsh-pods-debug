@@ -17,6 +17,7 @@ PLUGIN_DIR="${POD_PLUGIN_DIR:-$HOME/plugins}"
 AGY_DIR="${POD_AGY_DIR:-$HOME/agy}"
 DSH_BIN="${DSH_BIN:-dsh}"
 DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
+CGROUP_FILE="${DSH_CGROUP_FILE:-/proc/self/cgroup}"
 AUTH_COOKIE_SECURE=""
 AUTH_ORIGIN=""
 MODULES=(inbox todo ops surf radar)
@@ -124,6 +125,34 @@ if [[ "$AUTH" == 1 ]]; then
 	# dsh hot-loads plugins into a running instance and can half-load the gate, locking everyone out: install with dsh stopped.
 	# Only touch the real user unit when installing into the user's own $HOME/.dsh (not a custom DSH_HOME test dir).
 	if [[ "${DSH_HOME_DIR%/}" == "${HOME%/}/.dsh" ]] && systemctl --user is-active --quiet "$service" 2>/dev/null; then
+		# If invoked from inside dsh-<profile>.service (e.g. a user running install.sh in DSH chat),
+		# stopping the unit would kill this script too. Detach into a transient user unit first.
+		if [[ "${DSH_INSTALL_DETACHED:-0}" != 1 && -r "$CGROUP_FILE" ]] && grep -qE "(^|/)${service}($|[^A-Za-z0-9_.-])" "$CGROUP_FILE"; then
+			if ! command -v systemd-run &>/dev/null; then
+				echo "! running inside $service without systemd-run; re-run from an SSH shell so stopping $service does not kill the installer" >&2
+				exit 1
+			fi
+			detach_log="$DSH_HOME_DIR/install-$PROFILE.log"
+			detach_args=(--profile "$PROFILE" --yes --with-auth)
+			[[ "$AUTH_COOKIE_SECURE" == false ]] && detach_args+=(--auth-http)
+			[[ -n "$AUTH_ORIGIN" ]] && detach_args+=(--auth-origin "$AUTH_ORIGIN")
+			[[ "$EMAIL" == 1 ]] && detach_args+=(--with-email) || detach_args+=(--no-email)
+			[[ "$AGY" == 1 ]] && detach_args+=(--with-agy) || detach_args+=(--no-agy)
+			echo "+ running inside $service: detaching auth install into a transient systemd unit (log: $detach_log)"
+			run systemd-run --user --collect --unit="dsh-pods-install-$PROFILE-$$" \
+				--property="StandardOutput=append:$detach_log" \
+				--property="StandardError=append:$detach_log" \
+				--setenv="DSH_INSTALL_DETACHED=1" \
+				--setenv="PATH=$PATH" \
+				--setenv="HOME=$HOME" \
+				--setenv="DSH_BIN=$DSH_BIN" \
+				--setenv="DSH_HOME=$DSH_HOME_DIR" \
+				--setenv="POD_PLUGIN_DIR=$PLUGIN_DIR" \
+				--setenv="POD_AGY_DIR=$AGY_DIR" \
+				-- bash -c 'sleep 2; exec "$@"' _ bash "$REPO_DIR/deploy/install.sh" "${detach_args[@]}"
+			echo "Detached: $service will restart in a few seconds with login enabled. Check $detach_log if needed."
+			exit 0
+		fi
 		restart=1
 		run systemctl --user stop "$service"
 		[[ $DRY_RUN -eq 1 ]] || trap 'systemctl --user start "$service"' EXIT
