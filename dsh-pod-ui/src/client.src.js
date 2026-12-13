@@ -1312,7 +1312,9 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-find-scopes button[ari
 
 /* 星铃保持清晰：首条消息从她和气泡下方开始，滚到身后的消息才淡化。 */
 /* 空间放在滚动区外，原生跟随到底部时也不能把第一条消息顶到星铃身上。 */
-[class*="_header"][data-cc-pet-header]:has(> [data-slot="conversation.session.header"]) { padding-bottom: 176px !important; flex-shrink: 0; }
+[class*="_header"][data-cc-pet-header]:has(> [data-slot="conversation.session.header"]) { padding-bottom: 176px !important; flex-shrink: 0; border-bottom: 0 !important; }
+/* 主会话身份已在侧栏显示，顶部只留星铃及必要操作，避免重复标题占高度。 */
+[class*="_header"][data-cc-pet-header][data-cc-pet-main]:has(> [data-slot="conversation.session.header"]) { height: 176px !important; min-height: 0 !important; padding: 8px !important; box-sizing: border-box; align-items: flex-start; }
 [data-cc-pet-dimmed] { opacity: .22; transition: opacity .2s; }
 .cc-chat-pet { position: fixed; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 8px; transform: translateX(-50%); pointer-events: none; }
 .cc-chat-pet-art { display: grid; place-items: end center; height: 116px; width: 90px; filter: drop-shadow(0 5px 9px rgba(68, 56, 128, .16)); }
@@ -1328,6 +1330,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-find-scopes button[ari
 @keyframes cc-pet-breathe { 50% { transform: translateY(-2px) rotate(1deg); } }
 @media (max-width: 560px), (max-height: 560px) {
 	[class*="_header"][data-cc-pet-header]:has(> [data-slot="conversation.session.header"]) { padding-bottom: 140px !important; }
+	[class*="_header"][data-cc-pet-header][data-cc-pet-main]:has(> [data-slot="conversation.session.header"]) { height: 140px !important; padding: 8px !important; }
 	.cc-chat-pet-art { height: 80px; width: 64px; }
 	.cc-chat-pet-art > img { height: 80px; width: 55px; }
 	.cc-chat-pet-art > .cc-mascot { transform: scale(.69); transform-origin: bottom center; }
@@ -3044,7 +3047,7 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 					saved !== "" ? h("button", { type: "button", className: "cc-profile-reset", onClick: () => profileStore.set("") }, "恢复默认") : null));
 		}
 
-		function ConversationPet({ useSessions, sessionId, work, progress, helpers, pending, failed }) {
+		function ConversationPet({ useSessions, sessionId, isMain = false, work, progress, helpers, pending, failed }) {
 			const anchorRef = useRef(null);
 			const petRef = useRef(null);
 			const [position, setPosition] = useState(null);
@@ -3065,10 +3068,11 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				if (!panel) return;
 				const flow = findFlow(anchor);
 				header?.setAttribute("data-cc-pet-header", "");
+				header?.toggleAttribute("data-cc-pet-main", isMain);
 				let frame = 0;
 				const update = () => {
 					const r = panel.getBoundingClientRect();
-					const next = { left: r.left + r.width / 2, top: header ? r.bottom - parseFloat(getComputedStyle(header).paddingBottom) + 6 : r.top + 12 };
+					const next = { left: r.left + r.width / 2, top: header && !isMain ? r.bottom - parseFloat(getComputedStyle(header).paddingBottom) + 6 : r.top + 12 };
 					setPosition((prev) => prev?.left === next.left && prev?.top === next.top ? prev : next);
 					if (petRef.current) {
 						const rect = petRef.current.getBoundingClientRect();
@@ -3090,15 +3094,17 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				if (flow) changes.observe(flow, { childList: true, subtree: true, characterData: true });
 				window.addEventListener("resize", schedule);
 				document.addEventListener("scroll", schedule, true);
-				schedule();
+				// 头部高度变化后在绘制前同步位置，不能留一帧旧气泡压进新消息视口。
+				update();
 				return () => {
 					observer.disconnect(); changes.disconnect(); cancelAnimationFrame(frame);
 					header?.removeAttribute("data-cc-pet-header");
+					header?.removeAttribute("data-cc-pet-main");
 					for (const message of flow?.querySelectorAll('[data-cc-pet-dimmed]') ?? []) message.removeAttribute("data-cc-pet-dimmed");
 					window.removeEventListener("resize", schedule);
 					document.removeEventListener("scroll", schedule, true);
 				};
-			}, [sessionId, presentation.activity, position !== null]);
+			}, [sessionId, isMain, presentation.activity, position !== null]);
 			return h(Fragment, null,
 				h("span", { ref: anchorRef, "aria-hidden": true, "data-cc-pet-anchor": sessionId !== undefined ? "" : undefined }),
 				position && ReactDOM.createPortal(h("div", {
@@ -3130,6 +3136,8 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			usePodConfig();
 			const summary = useSessions((s) => s.byId?.[sessionId]);
 			const isRouter = useSessions((s) => pickRouterId(s.byId) === sessionId);
+			// 新主会话先改名再置顶，交接期间不能闪回重复的身份块和旧布局。
+			const isMain = isRouter || summary?.origin !== "subagent" && moduleNameOf(summary) === MAIN_TITLE;
 			const workers = useSessions((s) => {
 				let count = 0;
 				for (const child of Object.values(s.byId ?? {})) if (child?.parentId === sessionId && child.running === true) count += 1;
@@ -3153,13 +3161,13 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			const status = oneLineStatus(isRouter ? null : summary, running, helperText(workers, gemini, muse), fallback);
 			return h("span", { className: "cc-head" },
 				summary.origin !== "subagent" && h(ConversationPet, {
-					key: sessionId, sessionId, useSessions, work, pending, failed,
+					key: sessionId, sessionId, isMain, useSessions, work, pending, failed,
 					progress: running ? oneLineStatus(summary, true, "", "") : "",
 					helpers: helperText(workers, gemini, muse)
 				}),
 				// 头像种子和侧栏一致：模块用模块名（侧栏也是按名字取色和排布），其他会话用会话 id
-				h(SessionAvatar, { id: pinnedSessions.has(sessionId) ? moduleNameOf(summary) : sessionId, isRouter, running, routerState, routerPulse }),
-				h("span", { className: "cc-head-t" },
+				!isMain && h(SessionAvatar, { id: pinnedSessions.has(sessionId) ? moduleNameOf(summary) : sessionId, isRouter, running, routerState, routerPulse }),
+				!isMain && h("span", { className: "cc-head-t" },
 					h("b", null, isRouter ? "Pod" : summary.displayTitle),
 					h("small", { "data-running": running || undefined }, status)));
 		}
