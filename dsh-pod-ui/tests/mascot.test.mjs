@@ -71,7 +71,7 @@ test("actual work overrides every idle costume and completion is visible", () =>
 	assert.equal(chatPetPresentation("idle", "invalid").activity, "auto");
 });
 
-test("the pet fades only when a message intersects its artwork", () => {
+test("only messages intersecting the pet region should be dimmed", () => {
 	const pet = { left: 100, right: 180, top: 80, bottom: 196 };
 	assert.equal(petOverlaps(pet, []), false);
 	assert.equal(petOverlaps(pet, [{ left: 0, right: 300, top: 196, bottom: 250 }]), false);

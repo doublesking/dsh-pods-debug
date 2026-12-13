@@ -1310,31 +1310,30 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-find-scopes button[ari
 .cc-head-t small[data-running] { color: var(--cc-ok); }
 [data-composer-card][data-cc-bubbles] { margin-top: 52px; }
 
-/* 顶部宠物不拦截正文的点击；文字滚到身后时，立绘自动变淡。 */
-.cc-chat-pet { position: fixed; z-index: 20; display: flex; flex-direction: column; align-items: center; transform: translateX(-50%); pointer-events: none; }
-.cc-chat-pet-art { display: grid; place-items: end center; height: 116px; width: 90px; transition: opacity .2s; filter: drop-shadow(0 5px 9px rgba(68, 56, 128, .16)); }
+/* 星铃保持清晰：首条消息从她和气泡下方开始，滚到身后的消息才淡化。 */
+/* 空间放在滚动区外，原生跟随到底部时也不能把第一条消息顶到星铃身上。 */
+[class*="_header"][data-cc-pet-header]:has(> [data-slot="conversation.session.header"]) { padding-bottom: 176px !important; flex-shrink: 0; }
+[data-cc-pet-dimmed] { opacity: .22; transition: opacity .2s; }
+.cc-chat-pet { position: fixed; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 8px; transform: translateX(-50%); pointer-events: none; }
+.cc-chat-pet-art { display: grid; place-items: end center; height: 116px; width: 90px; filter: drop-shadow(0 5px 9px rgba(68, 56, 128, .16)); }
 .cc-chat-pet-art > img { width: 79px; height: 116px; object-fit: contain; transform-origin: 50% 95%; animation: cc-pet-breathe 3.4s ease-in-out infinite; }
-.cc-chat-pet[data-overlap] .cc-chat-pet-art { opacity: .18; }
-.cc-chat-pet-label { display: flex; align-items: center; gap: 5px; min-height: 28px; padding: 3px 10px; border: 1px solid rgba(116, 117, 179, .18); border-radius: 999px; background: rgba(255,255,255,.84); backdrop-filter: blur(12px); color: var(--dsw-alias-label-primary, #242039); box-shadow: 0 4px 16px -8px rgba(46, 44, 89, .3); font: inherit; font-size: 11px; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.cc-chat-pet-label { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 5px 12px; border: 1px solid rgba(77,107,254,.28); border-radius: 999px; corner-shape: round; background: linear-gradient(135deg, rgba(77,107,254,.12), rgba(20,163,168,.09)), rgba(255,255,255,.74); backdrop-filter: blur(16px) saturate(145%); -webkit-backdrop-filter: blur(16px) saturate(145%); color: var(--dsw-alias-label-primary, #242039); box-shadow: 0 8px 20px -10px rgba(77,107,254,.42), 0 1px 0 rgba(255,255,255,.75) inset; font: inherit; font-size: 11px; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .cc-chat-pet-label { max-width: min(360px, calc(100vw - 40px)); }
 .cc-chat-pet-label > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cc-chat-pet-label::before, .cc-chat-pet-label > span:last-child { flex-shrink: 0; }
-/* 实时工作可能较长：所有宽度预留状态行，避免气泡压住标题。 */
-[class*="_header"]:has(> [data-slot="conversation.session.header"]):has([data-cc-pet-anchor]) { padding-bottom: 38px !important; }
-/* 有消息的会话把可点击按钮留在标题栏，正文上方只有可穿透的透明立绘。 */
-.cc-chat-pet[data-session] .cc-chat-pet-label { position: absolute; bottom: calc(100% + 6px); }
 .cc-chat-pet-label::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #8b93ab; }
 .cc-chat-pet[data-busy] .cc-chat-pet-label::before { background: var(--cc-ok, #14a388); }
 .cc-chat-pet-label:focus-visible { outline: 2px solid var(--cc-accent, #4d6bfe); outline-offset: 3px; }
-[data-ds-dark-theme] .cc-chat-pet-label { background: rgba(35,33,47,.9); border-color: rgba(184,174,255,.22); }
+[data-ds-dark-theme] .cc-chat-pet-label { background: linear-gradient(135deg, rgba(77,107,254,.22), rgba(20,163,168,.16)), rgba(20,19,25,.78); border-color: rgba(129,148,255,.42); box-shadow: 0 10px 24px -10px rgba(77,107,254,.55), 0 1px 0 rgba(244,242,248,.12) inset; }
 @keyframes cc-pet-breathe { 50% { transform: translateY(-2px) rotate(1deg); } }
 @media (max-width: 560px), (max-height: 560px) {
+	[class*="_header"][data-cc-pet-header]:has(> [data-slot="conversation.session.header"]) { padding-bottom: 140px !important; }
 	.cc-chat-pet-art { height: 80px; width: 64px; }
 	.cc-chat-pet-art > img { height: 80px; width: 55px; }
 	.cc-chat-pet-art > .cc-mascot { transform: scale(.69); transform-origin: bottom center; }
 	.cc-chat-pet-label { min-height: 26px; font-size: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .cc-chat-pet-art > img { animation: none; } .cc-chat-pet-art { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cc-chat-pet-art > img { animation: none; } [data-cc-pet-dimmed] { transition: none; } }
 
 .cc-perch { position: fixed; z-index: 20; pointer-events: none; transform-origin: 50% 100%; filter: drop-shadow(0 6px 8px rgba(20, 30, 90, .22)); }
 /* 气泡始终单行，放不下就横向滚动（右侧渐隐），停靠带高度固定，不会叠高压住上方消息 */
@@ -3047,9 +3046,8 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 
 		function ConversationPet({ useSessions, sessionId, work, progress, helpers, pending, failed }) {
 			const anchorRef = useRef(null);
-			const artRef = useRef(null);
+			const petRef = useRef(null);
 			const [position, setPosition] = useState(null);
-			const [overlap, setOverlap] = useState(false);
 			const [activity, setActivity] = useState(() => readMascotActivity(guideStorage()));
 			const [menuAnchor, setMenuAnchor] = useState(null);
 			const closeMenu = useCallback(() => setMenuAnchor(null), []);
@@ -3066,20 +3064,26 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				}
 				if (!panel) return;
 				const flow = findFlow(anchor);
+				header?.setAttribute("data-cc-pet-header", "");
 				let frame = 0;
 				const update = () => {
 					const r = panel.getBoundingClientRect();
-					const next = { left: r.left + r.width / 2, top: header ? r.bottom + 6 : r.top + 12 };
+					const next = { left: r.left + r.width / 2, top: header ? r.bottom - parseFloat(getComputedStyle(header).paddingBottom) + 6 : r.top + 12 };
 					setPosition((prev) => prev?.left === next.left && prev?.top === next.top ? prev : next);
-					if (artRef.current) {
-						const messages = [...(flow?.querySelectorAll('[data-chat-flow-kind]') ?? [])].map((el) => el.getBoundingClientRect());
-						setOverlap(petOverlaps(artRef.current.getBoundingClientRect(), messages));
+					if (petRef.current) {
+						const rect = petRef.current.getBoundingClientRect();
+						for (const message of flow?.querySelectorAll('[data-chat-flow-kind]') ?? []) {
+							// 只淡化最外层消息一次，避免嵌套工具卡片透明度叠乘。
+							if (message.parentElement?.closest('[data-chat-flow-kind]')) continue;
+							message.toggleAttribute("data-cc-pet-dimmed", petOverlaps(rect, [message.getBoundingClientRect()]));
+						}
 					}
 				};
 				const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
 				const observer = new ResizeObserver(schedule);
 				observer.observe(panel);
 				observer.observe(document.body);
+				if (petRef.current) observer.observe(petRef.current);
 				const changes = new MutationObserver(schedule);
 				if (flow) changes.observe(flow, { childList: true, subtree: true, characterData: true });
 				window.addEventListener("resize", schedule);
@@ -3087,6 +3091,8 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 				schedule();
 				return () => {
 					observer.disconnect(); changes.disconnect(); cancelAnimationFrame(frame);
+					header?.removeAttribute("data-cc-pet-header");
+					for (const message of flow?.querySelectorAll('[data-cc-pet-dimmed]') ?? []) message.removeAttribute("data-cc-pet-dimmed");
 					window.removeEventListener("resize", schedule);
 					document.removeEventListener("scroll", schedule, true);
 				};
@@ -3094,11 +3100,11 @@ html[data-cc-skin="classic"] body[data-ds-dark-theme] .cc-me-btn:hover, html[dat
 			return h(Fragment, null,
 				h("span", { ref: anchorRef, "aria-hidden": true, "data-cc-pet-anchor": sessionId !== undefined ? "" : undefined }),
 				position && ReactDOM.createPortal(h("div", {
-					className: "cc-chat-pet", style: position, "data-activity": presentation.activity,
+					ref: petRef, className: "cc-chat-pet", style: position, "data-activity": presentation.activity,
 					"data-session": sessionId !== undefined || undefined,
-					"data-overlap": overlap || undefined, "data-busy": presentation.busy || undefined
+					"data-busy": presentation.busy || undefined
 				},
-				h("div", { ref: artRef, className: "cc-chat-pet-art", "aria-hidden": true },
+				h("div", { className: "cc-chat-pet-art", "aria-hidden": true },
 					presentation.activity === "auto" ? h(Mascot, { state: "idle", height: 116 })
 						: h("img", { src: ASSETS[`xingling-activity-${presentation.activity}`], alt: "", draggable: false })),
 				h("button", {
