@@ -12,6 +12,7 @@ WORK_DIR="$HOME/work"
 PLUGIN_DIR="${POD_PLUGIN_DIR:-$HOME/plugins}"
 DSH_BIN="${DSH_BIN:-dsh}"
 DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
+CGROUP_FILE="${DSH_CGROUP_FILE:-/proc/self/cgroup}"
 MODULES=(inbox todo ops surf radar)
 PURGE_WORK=0 DRY_RUN=0
 
@@ -38,6 +39,28 @@ service="dsh-$PROFILE.service"
 restart=0
 
 if [[ "${DSH_HOME_DIR%/}" == "${HOME%/}/.dsh" ]] && systemctl --user is-active --quiet "$service" 2>/dev/null; then
+	if [[ "${DSH_UNINSTALL_DETACHED:-0}" != 1 && -r "$CGROUP_FILE" ]] && grep -qE "(^|/)${service}($|[^A-Za-z0-9_.-])" "$CGROUP_FILE"; then
+		if ! command -v systemd-run &>/dev/null; then
+			echo "! running inside $service without systemd-run; re-run from an SSH shell so stopping $service does not kill the uninstaller" >&2
+			exit 1
+		fi
+		detach_log="$DSH_HOME_DIR/uninstall-$PROFILE.log"
+		detach_args=(--profile "$PROFILE")
+		[[ $PURGE_WORK -eq 1 ]] && detach_args+=(--purge-work)
+		echo "+ running inside $service: detaching uninstall into a transient systemd unit (log: $detach_log)"
+		run systemd-run --user --collect --unit="dsh-pods-uninstall-$PROFILE-$$" \
+			--property="StandardOutput=append:$detach_log" \
+			--property="StandardError=append:$detach_log" \
+			--setenv="DSH_UNINSTALL_DETACHED=1" \
+			--setenv="PATH=$PATH" \
+			--setenv="HOME=$HOME" \
+			--setenv="DSH_BIN=$DSH_BIN" \
+			--setenv="DSH_HOME=$DSH_HOME_DIR" \
+			--setenv="POD_PLUGIN_DIR=$PLUGIN_DIR" \
+			-- bash -c 'sleep 2; exec "$@"' _ bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/uninstall.sh" "${detach_args[@]}"
+		echo "Detached: $service will restart in a few seconds without DSH Pods. Check $detach_log if needed."
+		exit 0
+	fi
 	restart=1
 	run systemctl --user stop "$service"
 	[[ $DRY_RUN -eq 1 ]] || trap 'systemctl --user start "$service"' EXIT
