@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.0
+
+- 修复 `pod-gemini/egress-proxy.mjs` 展开形式 IPv6（如 `0:0:0:0:0:0:0:1`、展开的 IPv4-mapped / NAT64 / 6to4 地址）绕过出站封锁的安全漏洞，并补齐单元测试。
+- 修复 `deploy/install.sh` 使用自定义 `DSH_HOME` 时误停/重启线上 `dsh-<profile>.service` 的问题，并补齐缺参校验。
+- 修复 `modules/ops/bin/check.sh` 残留未脱敏 tailnet 地址过滤规则，修正 `dsh-pod-ui/package.json` 仓库元数据链接。
+
 ## 2.4.0
 
 - 会话首页和输入框旁使用原设计稿的全身星铃动画，随任务、休息和点击切换动作；五个模块的新手引导使用半身星铃。
